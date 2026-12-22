@@ -83,10 +83,22 @@ public final class GameActivity extends SDLActivity {
             GameFiles.logsDir(this).mkdirs();
             monitor = new ThreadMonitor(GameFiles.logsDir(this));
             monitor.start();
+            sticks = new StickMonitor(new File(GameFiles.logsDir(this), "controller.txt"));
         }
     }
 
     private ThreadMonitor monitor;
+    private StickMonitor sticks;
+
+    @Override public boolean dispatchGenericMotionEvent(android.view.MotionEvent event) {
+        if (sticks != null) sticks.see(event);
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override protected void onPause() {
+        if (sticks != null) sticks.save();
+        super.onPause();
+    }
 
     /** SDL asks for "any orientation" when the game window opens, which allowed portrait (and
      *  a flicker and stutter while the screen turned). Always landscape, either way up. */
@@ -323,6 +335,7 @@ public final class GameActivity extends SDLActivity {
         // silently switch back to the system driver.
         new File(DriverManager.root(this), "custom-driver-starting").delete();
         if (monitor != null) monitor.shutdown();
+        if (sticks != null) sticks.save();
         startActivity(home);
         // End the game process right away instead of running the native shutdown.
         android.os.Process.killProcess(android.os.Process.myPid());

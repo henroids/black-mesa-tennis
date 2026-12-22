@@ -159,7 +159,9 @@ public final class LauncherActivity extends Activity {
         gear.addView(Board.tile(this, R.drawable.sb_settings), new LinearLayout.LayoutParams(dp(34), dp(34)));
         TextView caption = Board.text(this, "Settings", 10, Board.MINT, 700);
         caption.setPadding(0, dp(2), 0, 0);
-        gear.addView(caption);
+        caption.setSingleLine();
+        // Without this a vertical row gives it the icon's width, which cut the word off.
+        gear.addView(caption, new LinearLayout.LayoutParams(-2, -2));
         gear.setContentDescription("Settings");
         Board.press(gear, v -> showSettings(section));
         strip.addView(gear);
