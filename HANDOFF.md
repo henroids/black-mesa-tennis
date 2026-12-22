@@ -212,7 +212,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v107** | D5 also times texture requests, memory uploads and whole draws (≥ 15 ms), to see whether the ~0.3 s match-start stall is in the emulator's draw path at all. | Duo, same settings: cache 3,218 KB, **no slow pipeline creation at all**. Match start (0:37): one texture request of 49 ms inside a 387 ms stall, so ~85 % of it is outside the emulator's draw path: the game loading the match (the Thor shows 0.3–2 s spikes at match start too). Not pursued. Black screen (owner's screenshot: overlay 'FPS: 0.0' in red, i.e. the game stopped presenting) in a second session: game frames stopped ~0:07, right after 'Startup Flash state 3' (main menu), while the game thread kept running; logs were exported ~3 s later, too short for the 10-s profile. Same startup sequence in every good session. Open: needs a capture that waits ~15 s on the black screen. |
 | **v108** | Launcher: **Frame rate** (60/40/30/Uncapped) and **Shaders** (Async/Wait) rows removed (owner): always `--framerate=60` (60 Hz screen mode where available) and `--async_shader_compilation=false`. Hidden passes kept under its name (owner: a 'shortcuts' label would invite turning it off). | — |
 | v108 on the Duo | 18-minute session, system driver, 720p, AA Off: 53.7 FPS average incl. menus, ~52 in matches (the earlier 46.6 was one 1.5-minute match); 51% of the time ~60, 44% ~45, 5% ~30; 10 stalls ≥ 80 ms; pipeline cache 3,294 KB, 0 slow creations; GPU-command thread 86% of a core (near its limit there); CPU 61–65 °C, app CPU ~200%. | README Duo row: ~50–53 FPS. |
-| **v109** (branch `menu`) | Start screen rebuilt after Sunflower Seeds (owner). **Send logs to GitHub** (`LogUpload.java`, Settings › Logs, off without a key): each finished session goes to `henroids/sunflower-seeds-logs` (private) as `table-tennis/<model>-<time>.zip`, without `hotcode.txt` (game code). `versionCode` stays 1 so going back to older builds keeps working. **Auto update not built:** the APK contains the recompiled game, so it can't be published; it needs the game code split out of the APK first (section 7). | Not tested on a device yet |
+| **v109** (branch `menu`) | Start screen rebuilt after Sunflower Seeds (owner). **Send logs to GitHub** (`LogUpload.java`, Settings › Logs, off without a key): each finished session goes to `henroids/sunflower-seeds-logs` (private) as `table-tennis/<model>-<time>.zip`, without `hotcode.txt` (game code). `versionCode` stays 1 so going back to older builds keeps working. | Not tested on a device yet |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -317,14 +317,9 @@ The owner considers the Thor work finished (60 FPS reached). Open items, in orde
 5. Re-check the visual-risk table whenever a new venue, character or mode looks wrong:
    Hidden passes → Drawn.
 
-6. **Auto update (owner wants it, as in Sunflower Seeds).** Plan: move everything made from the
-   game (`libmain.so`, the patched `flash.rpf`) out of the APK into a "game pack" the owner builds
-   on his PC and imports once; the APK then holds only this repo's and open-source code, can be
-   built by GitHub Actions, published as a release and updated in the app. Needs: a fixed signing
-   key, a pack/app compatibility number (the pack links against `librexruntime.so`), and rising
-   `versionCode`s.
-
 ### Pinned / decided
+- **No auto update (owner, 2026-12-22):** not worth it, the project is mostly finished. (It would
+  need the game code split out of the APK first, since the APK can't be published.)
 - **Shadows / pass B**: keep the shadows (owner). Real shadows are shaders `f895` + `8cc4`
   (~7 draws); the background is mostly `a452`. All of pass B is only ~+0.7 FPS.
 - **Turnip sysmem**: within noise in three measurements; not added.
