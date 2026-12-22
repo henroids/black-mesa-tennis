@@ -20,8 +20,11 @@ P="$WORK/project"
 OUT="$WORK/out/android-arm64-release"
 APP="$WORK/app"
 
+VERSION=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" "$KIT2/app/build.gradle")
+
 mkdir -p "$LOGS"
 exec > >(tee -a "$LOGS/00-console.log") 2>&1
+echo "Building Rockstar Table Tennis version $VERSION"
 step() { echo; echo "=== [$(date +%H:%M:%S)] $* ==="; }
 package_logs() {
   rm -f "$WORK/tt-stage2-logs.zip"
@@ -29,6 +32,7 @@ package_logs() {
 }
 fail() {
   echo; echo "!!! FAILED: $*"
+  echo "No new app was made. Any TableTennis.apk in Downloads is from an earlier build."
   package_logs
   echo "Send Claude: $WORK/tt-stage2-logs.zip"
   exit 1
@@ -162,5 +166,5 @@ else
   echo "  cp ~/tt-android/TableTennis.apk /mnt/c/Users/YOURNAME/Downloads/"
 fi
 echo
-echo "Stage 2 complete. Install TableTennis.apk on the Thor."
+echo "Stage 2 complete: version $VERSION. Install TableTennis.apk on the Thor."
 echo "(Logs, if needed: $WORK/tt-stage2-logs.zip)"
