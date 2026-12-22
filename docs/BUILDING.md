@@ -79,4 +79,5 @@ git checkout main && git pull                            # back to the newest bu
 | A stage fails | It prints `FAILED:` and the log file. Open an issue and attach `~/tt-android/tt-stage1-logs.zip` or `tt-stage2-logs.zip` (logs only, no game files). |
 | The game starts with the system driver after a crash | The launcher falls back to the system driver if the last session with a custom driver didn't close cleanly. Select your driver again. |
 | The game crashes or freezes at the first serve, or runs very slowly | Check **Settings → GPU driver** on the start screen. On Snapdragon 8 Gen 2 devices use a Turnip Gen8 build (V38/V39); on other chips (e.g. the Retroid Pocket Duo) use **System**. |
+| You can't adjust your serve to one side, or aiming is weak one way | The stick isn't reaching its full range. Calibrate the sticks in the device's own settings (e.g. Handheld Settings on Retroid devices) |
 | Something looks wrong in game | Start screen → **Settings → Graphics → Hidden passes: Drawn** and compare; then report it with a screenshot (L3 + R3) and the exported logs. |

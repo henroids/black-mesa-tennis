@@ -2,7 +2,7 @@
 
 This is a briefing for an AI assistant (or developer) picking up this project. It covers
 the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-23 (build **v113**).
+test showed, and where things stand now. Last updated 2026-12-23 (build **v114**).
 
 ---
 
@@ -75,7 +75,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F20 + diagnostics D1–D6 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19 + diagnostics D1–D5 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -85,7 +85,7 @@ stage2/
     LauncherActivity.java      start screen (settings rows, driver import, export logs)
     Settings.java              settings → env vars / cvars; describe() for logs
     GameActivity.java          sets TT_* env vars, writes sessions.txt, archives runs
-    LogExporter.java, LogUpload.java, ThreadMonitor.java, StickMonitor.java, DriverManager.java, GameFiles.java
+    LogExporter.java, LogUpload.java, ThreadMonitor.java, DriverManager.java, GameFiles.java
 tools/use_version.sh    switch to an earlier build by number
 Install-Table-Tennis.cmd + tools/installer/install.ps1   Windows installer (WSL check, ISO picker,
                         root apt install, clone/pull, stage 1 + 2, opens Downloads)
@@ -217,6 +217,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v111** | "Settings" under the gear was cut off (a vertical LinearLayout's default child width is MATCH_PARENT, so it got the icon's width): fixed. Owner: **on the Duo he can hardly move the serve left/right** with the stick. Checked: SDK SDL driver, SDL's Android axis code and the intro-skip input filter (lets go after the main menu) all look right, and nothing logged stick values. Added **D6** `tt-pad` lines (what the game reads: buttons, stick travel in %) and `logs/controller.txt` (`StickMonitor.java`: Android's stated range vs. real travel). | Waiting for a Duo log with a few serves. Travel well under 100% in controller.txt = the device's stick/calibration; full there but not in `tt-pad` = our input path; full in both = the game. Remove D6 and `StickMonitor.java` (and its two hooks in `GameActivity`) once this is settled |
 | **v112** | Logs sent from the app go to their own private repository, `henroids/black-mesa-tennis-logs`, folder `logs/` (owner: this is a different project from Sunflower Seeds). The owner creates that repository and the key. | Works: first Duo logs arrived 2026-12-23 |
 | **v113** | **F20**: v112's Duo log (owner: moving the player is fine, but on the serve no adjusting left at all, right only with a lag and only once) shows Android's own values for the left stick stop at −0.75…−0.79 to the left but 0.92…0.95 to the right, and the game gets exactly that; no stalls or missed reads at the serves (~50–53 FPS). Guess: the serve needs nearly full travel. F20 counts 72% of the travel as full on Retroid's built-in controller only (vendor 2022, product 3001), direction kept. | Maths checked on its own; waiting for the owner's serve test. If it isn't fixed, look at the game's serve code (threshold / step logic) and compare with the Thor |
+| **v114** | **The Duo serve problem was the device's stick calibration, not the port.** Owner recalibrated the sticks on the Duo; the next log shows the left stick at −1.00…1.00 (was −0.79…0.95) and he says it works. F20, D6 and `StickMonitor.java` removed (owner doesn't want extra sensitivity in rallies); the input code is back to what it was in v110. An old `controller.txt` may stay in the Duo's logs folder; ignore it. | If someone reports weak or one-sided aiming or serving: calibrate the sticks first |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest

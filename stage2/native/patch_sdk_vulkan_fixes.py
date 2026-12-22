@@ -35,8 +35,6 @@ FIXES (each measured to help; see HANDOFF.md for the history)
             compute shader (SPIR-V embedded below)                     GPU 83.5 -> 81 % at 60
   F19       persistent VkPipelineCache next to the shader storage (Qualcomm's driver
             otherwise recompiles every pipeline on every launch: Retroid Pocket Duo)
-  F20       left stick of Retroid's built-in controller: 72 % of its travel counts as full
-            (the Pocket Duo's reaches only ~77 % to the left)
   (F10-F12 and F15-F18 are all switched off by TT_DRAW_ALL_PASSES=1: launcher
    "Hidden passes -> Drawn")
   Measured on the AYN Thor, Turnip Gen8 V38/V39, 720p, FXAA, 60 FPS setting, rallies.
@@ -54,8 +52,6 @@ DIAGNOSTICS (counters read by tt_profiler.cpp via dlsym; cheap atomic adds)
   D5  "tt-slow: <step> took N ms" log lines for pipeline creation, shader translation,
       controller rumble, texture requests, memory uploads and whole draws of 15 ms or more
       (Retroid Pocket Duo first-serve stutter). A whole draw includes the other steps.
-  D6  "tt-pad: ..." log lines: buttons and stick travel as the game reads them (Performance
-      log on); logs/controller.txt (StickMonitor.java) has the same from Android's side
 """
 import re
 import sys
@@ -1375,72 +1371,6 @@ edit("src/input/sdl/sdl_input_driver.cpp", (
     "  TtSlowStep tt_slow_step(\"controller rumble\");  // tt-android D5\n"
     "  return SDL_RumbleGamepad(controller->sdl, vibration->left_motor_speed,\n"),
     prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES)
-
-# ---- F20 Retroid's built-in controller: the Pocket Duo's left stick only reaches 75-78 % to the
-#      left (92 % to the right), probably too little for the game's serve to step sideways (v113).
-#      72 % or more of the travel counts as full; the direction is kept. Other controllers are
-#      left alone.
-# ---- D6 What the game is given from the controller (Performance log only): one line for each
-#      change of the buttons, and every 2 s while a stick is moved, with how far each stick
-#      went since the line before. Called with the driver's lock held.
-edit("src/input/sdl/sdl_input_driver.cpp", (
-    "    std::memset(&out_state->gamepad, 0, sizeof(out_state->gamepad));\n"
-    "  }\n"
-    "  return X_ERROR_SUCCESS;\n",
-    "    std::memset(&out_state->gamepad, 0, sizeof(out_state->gamepad));\n"
-    "  }\n"
-    "  TtFullStickTravel(controller->sdl, out_state->gamepad);  // tt-android F20\n"
-    "  const auto& tt_pad = out_state->gamepad;  // tt-android D6\n"
-    "  TtPadTrace(static_cast<uint16_t>(tt_pad.buttons),\n"
-    "             {static_cast<int16_t>(tt_pad.thumb_lx), static_cast<int16_t>(tt_pad.thumb_ly),\n"
-    "              static_cast<int16_t>(tt_pad.thumb_rx), static_cast<int16_t>(tt_pad.thumb_ry)});\n"
-    "  return X_ERROR_SUCCESS;\n"),
-    prelude="""\
-// tt-android F20
-static void TtFullStickTravel(SDL_Gamepad* pad, rex::input::X_INPUT_GAMEPAD& state) {
-  if (SDL_GetGamepadVendor(pad) != 0x2022 || SDL_GetGamepadProduct(pad) != 0x3001) return;
-  constexpr float kFull = 32767.0f, kReach = 0.72f;
-  float x = static_cast<int16_t>(state.thumb_lx) / kReach;
-  float y = static_cast<int16_t>(state.thumb_ly) / kReach;
-  const float length = std::sqrt(x * x + y * y);
-  if (length > kFull) {
-    x *= kFull / length;
-    y *= kFull / length;
-  }
-  state.thumb_lx = static_cast<int16_t>(x);
-  state.thumb_ly = static_cast<int16_t>(y);
-}
-
-static void TtPadTrace(uint16_t buttons, const std::array<int, 4>& stick) {
-  static const bool on = std::getenv("TT_PROFILE") != nullptr;
-  if (!on) return;
-  static uint16_t last_buttons = 0;
-  static std::array<int, 4> low = {}, high = {};
-  static uint32_t reads = 0;
-  static auto last_line = std::chrono::steady_clock::now();
-  bool moved = false;
-  for (size_t i = 0; i < 4; ++i) {
-    low[i] = std::min(low[i], stick[i]);
-    high[i] = std::max(high[i], stick[i]);
-    moved |= low[i] < -3000 || high[i] > 3000;
-  }
-  ++reads;
-  const auto now = std::chrono::steady_clock::now();
-  if (buttons == last_buttons && now - last_line < std::chrono::seconds(2)) return;
-  if (buttons != last_buttons || moved) {
-    auto pct = [](int v) { return v * 100 / 32767; };
-    REXLOG_INFO(
-        "tt-pad: buttons {:04X} -> {:04X}, left stick x {}..{}% y {}..{}%, right stick x {}..{}% "
-        "y {}..{}% ({} reads)",
-        last_buttons, buttons, pct(low[0]), pct(high[0]), pct(low[1]), pct(high[1]), pct(low[2]),
-        pct(high[2]), pct(low[3]), pct(high[3]), reads);
-  }
-  last_buttons = buttons;
-  low = high = stick;
-  reads = 0;
-  last_line = now;
-}
-""", includes=("#include <algorithm>", "#include <chrono>", "#include <cmath>", "#include <cstdlib>"))
 edit("src/graphics/vulkan/texture_cache.cpp", (
     "void VulkanTextureCache::RequestTextures(uint32_t used_texture_mask) {\n",
     "void VulkanTextureCache::RequestTextures(uint32_t used_texture_mask) {\n"
@@ -1576,6 +1506,5 @@ edit("src/graphics/vulkan/pipeline_cache.cpp", (
     includes=("#include <atomic>", "#include <chrono>", "#include <filesystem>", "#include <mutex>",
               "#include <thread>", "#include <vector>"))
 done.append("F19 persistent Vulkan pipeline cache")
-done.append("F20 full stick travel on Retroid controllers, D6 controller log")
 
 print("\n".join(done))
