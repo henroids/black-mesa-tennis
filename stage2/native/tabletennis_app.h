@@ -5,8 +5,6 @@
 #include <rex/cvar.h>
 #include <cmath>
 #include <cstdint>
-#include <cstdlib>
-#include <string>
 #include <string_view>
 #include <rex/filesystem.h>
 #include "offline_menu_device.h"
@@ -45,7 +43,6 @@ REXCVAR_DECLARE(int32_t, framerate);
 #include <algorithm>
 #include <cstdlib>
 extern std::atomic<float> g_tt_game_fps;
-extern std::atomic<float> g_tt_game_worst_ms;
 
 void TtStartProfiler();  // tt_profiler.cpp
 void TtSetGuestTranslator(const uint8_t* (*translate)(uint32_t));
@@ -488,7 +485,7 @@ class TabletennisApp : public rex::ReXApp {
 
   void OnConfigureFonts(ImFontAtlas* atlas) override {
     // Keep the regular overlay font first. The loading message gets its own
-    // TrueType face baked at 3x size, with extra raster resolution for DPI.
+    // larger face.
     if (atlas->Fonts.empty()) atlas->AddFontDefault();
 #if defined(__ANDROID__)
     // The app copies the start screen's Silkscreen pixel font out of the APK and passes its

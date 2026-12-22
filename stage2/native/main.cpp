@@ -46,7 +46,6 @@ extern "C" uint32_t TtGameMsaaOverride(uint32_t samples) {
 }
 
 std::atomic<float> g_tt_game_fps{0.0f};
-std::atomic<float> g_tt_game_worst_ms{0.0f};
 
 // tt-android: frame-time statistics for the logs (read by the profiler via dlsym).
 // [0..4] frames that took <=18 ms (~60 FPS), <=24 (~45), <=35 (~30), <=55 (~20), longer
@@ -150,7 +149,6 @@ extern "C" void Tabletennis_VdSwap_Hook(PPCContext& ctx, uint8_t* base) {
     float elapsed = std::chrono::duration<float>(now - window_start).count();
     if (elapsed >= 2.0f) {
       g_tt_game_fps = frames / elapsed;
-      g_tt_game_worst_ms = worst_ms;
       char when[16];
       TtSessionTime(when, sizeof when);
       const float window_fps = frames / elapsed;

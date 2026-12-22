@@ -75,7 +75,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F11 + counters D1–D3 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19 + diagnostics D1–D6 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -85,7 +85,7 @@ stage2/
     LauncherActivity.java      start screen (settings rows, driver import, export logs)
     Settings.java              settings → env vars / cvars; describe() for logs
     GameActivity.java          sets TT_* env vars, writes sessions.txt, archives runs
-    LogExporter.java, ThreadMonitor.java, DriverManager.java, GameFiles.java
+    LogExporter.java, LogUpload.java, ThreadMonitor.java, StickMonitor.java, DriverManager.java, GameFiles.java
 tools/use_version.sh    switch to an earlier build by number
 Install-Table-Tennis.cmd + tools/installer/install.ps1   Windows installer (WSL check, ISO picker,
                         root apt install, clone/pull, stage 1 + 2, opens Downloads)
@@ -214,7 +214,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | v108 on the Duo | 18-minute session, system driver, 720p, AA Off: 53.7 FPS average incl. menus, ~52 in matches (the earlier 46.6 was one 1.5-minute match); 51% of the time ~60, 44% ~45, 5% ~30; 10 stalls ≥ 80 ms; pipeline cache 3,294 KB, 0 slow creations; GPU-command thread 86% of a core (near its limit there); CPU 61–65 °C, app CPU ~200%. | README Duo row: ~50–53 FPS. |
 | **v109** | Start screen rebuilt after Sunflower Seeds (owner). **Send logs to GitHub** (`LogUpload.java`, Settings › Logs, off without a key): each finished session goes to `henroids/sunflower-seeds-logs` (private) as `table-tennis/<model>-<time>.zip`, without `hotcode.txt` (game code). `versionCode` stays 1 so going back to older builds keeps working. | Not tested on a device yet |
 | **v110** | FPS counter in the start screen's look (owner's choice from mock-ups): purple FPS tab, whole number in dot-matrix digits, mint ≥ 55, amber 30–54, red below, no ms. Made the main version 2026-12-22 at the owner's request (v108 = `a610103`). Drawn as rectangles from bitmaps in `tabletennis_app.h`, sized as 1/1080ths of the screen height because ImGui units are ~2.25 px on the Thor. Loading title 40.96 → 30.72, as v109's Silkscreen ran ~50% wider than the old font. | Drawing code compiled and rendered on its own; start screen seen working on the Duo 2026-12-23 (matches ~52–56 FPS) |
-| **v111** | "Settings" under the gear was cut off (a vertical LinearLayout's default child width is MATCH_PARENT, so it got the icon's width): fixed. Owner: **on the Duo he can hardly move the serve left/right** with the stick. Checked: SDK SDL driver, SDL's Android axis code and the intro-skip input filter (lets go after the main menu) all look right, and nothing logged stick values. Added **D6** `tt-pad` lines (what the game reads: buttons, stick travel in %) and `logs/controller.txt` (`StickMonitor.java`: Android's stated range vs. real travel). | Waiting for a Duo log with a few serves. Travel well under 100% in controller.txt = the device's stick/calibration; full there but not in `tt-pad` = our input path; full in both = the game |
+| **v111** | "Settings" under the gear was cut off (a vertical LinearLayout's default child width is MATCH_PARENT, so it got the icon's width): fixed. Owner: **on the Duo he can hardly move the serve left/right** with the stick. Checked: SDK SDL driver, SDL's Android axis code and the intro-skip input filter (lets go after the main menu) all look right, and nothing logged stick values. Added **D6** `tt-pad` lines (what the game reads: buttons, stick travel in %) and `logs/controller.txt` (`StickMonitor.java`: Android's stated range vs. real travel). | Waiting for a Duo log with a few serves. Travel well under 100% in controller.txt = the device's stick/calibration; full there but not in `tt-pad` = our input path; full in both = the game. Remove D6 and `StickMonitor.java` (and its two hooks in `GameActivity`) once this is settled |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
