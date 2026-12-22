@@ -2,7 +2,7 @@
 
 This is a briefing for an AI assistant (or developer) picking up this project. It covers
 the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-23 (build **v111**).
+test showed, and where things stand now. Last updated 2026-12-23 (build **v112**).
 
 ---
 
@@ -215,6 +215,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v109** | Start screen rebuilt after Sunflower Seeds (owner). **Send logs to GitHub** (`LogUpload.java`, Settings › Logs, off without a key): each finished session goes to `henroids/sunflower-seeds-logs` (private) as `table-tennis/<model>-<time>.zip`, without `hotcode.txt` (game code). `versionCode` stays 1 so going back to older builds keeps working. | Not tested on a device yet |
 | **v110** | FPS counter in the start screen's look (owner's choice from mock-ups): purple FPS tab, whole number in dot-matrix digits, mint ≥ 55, amber 30–54, red below, no ms. Made the main version 2026-12-22 at the owner's request (v108 = `a610103`). Drawn as rectangles from bitmaps in `tabletennis_app.h`, sized as 1/1080ths of the screen height because ImGui units are ~2.25 px on the Thor. Loading title 40.96 → 30.72, as v109's Silkscreen ran ~50% wider than the old font. | Drawing code compiled and rendered on its own; start screen seen working on the Duo 2026-12-23 (matches ~52–56 FPS) |
 | **v111** | "Settings" under the gear was cut off (a vertical LinearLayout's default child width is MATCH_PARENT, so it got the icon's width): fixed. Owner: **on the Duo he can hardly move the serve left/right** with the stick. Checked: SDK SDL driver, SDL's Android axis code and the intro-skip input filter (lets go after the main menu) all look right, and nothing logged stick values. Added **D6** `tt-pad` lines (what the game reads: buttons, stick travel in %) and `logs/controller.txt` (`StickMonitor.java`: Android's stated range vs. real travel). | Waiting for a Duo log with a few serves. Travel well under 100% in controller.txt = the device's stick/calibration; full there but not in `tt-pad` = our input path; full in both = the game. Remove D6 and `StickMonitor.java` (and its two hooks in `GameActivity`) once this is settled |
+| **v112** | Logs sent from the app go to their own private repository, `henroids/black-mesa-tennis-logs`, folder `logs/` (owner: this is a different project from Sunflower Seeds). The owner creates that repository and the key. | Not tested yet |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest

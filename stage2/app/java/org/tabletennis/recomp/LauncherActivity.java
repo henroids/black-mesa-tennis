@@ -523,7 +523,7 @@ public final class LauncherActivity extends Activity {
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                 .setTitle("Send logs to GitHub")
                 .setMessage("Each finished session's logs go to the private repository " + LogUpload.REPO
-                        + ". Paste a fine-grained key that can write only that repository (the one Sunflower Seeds uses works).")
+                        + ". Paste a fine-grained key that can write only that repository.")
                 .setView(box)
                 .setPositiveButton(on ? "Send now" : "Save", (d, w) -> {
                     String k = key.getText().toString().trim();

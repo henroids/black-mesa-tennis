@@ -24,13 +24,12 @@ import java.util.Locale;
  * can be looked at without a computer. Off until a key is pasted in Settings > Logs: a
  * fine-grained GitHub key that may write that one repository, kept only in this app's private
  * preferences on this device. Each session goes up once, as
- * table-tennis/<device model>-<session end>.zip; one that fails is tried again next time the
- * start screen shows. The key and the idea come from Sunflower Seeds Native (LogUpload), whose
- * logs live in the same repository.
+ * logs/<device model>-<session end>.zip; one that fails is tried again next time the
+ * start screen shows. The idea comes from Sunflower Seeds Native (LogUpload).
  */
 final class LogUpload {
-    static final String REPO = "henroids/sunflower-seeds-logs";
-    private static final String FOLDER = "table-tennis";
+    static final String REPO = "henroids/black-mesa-tennis-logs";
+    private static final String FOLDER = "logs";
     private static final int MAX_BYTES = 30 << 20;
     private static final Handler UI = new Handler(Looper.getMainLooper());
     private static boolean busy;
