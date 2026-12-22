@@ -160,12 +160,12 @@ class FpsOverlayDialog : public rex::ui::ImGuiDialog {
       auto* draw = ImGui::GetForegroundDrawList();
       draw->AddRectFilled(viewport->Pos,
           ImVec2(viewport->Pos.x + viewport->Size.x, viewport->Pos.y + viewport->Size.y),
-          IM_COL32(0, 0, 0, 255));
+          IM_COL32(6, 8, 5, 255));
       TtDrawLoadingLogo(draw, ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f,
                                      viewport->Pos.y + viewport->Size.y * 0.5f));
       if (loading_sub_font_) {
-        // Start-screen look (Android launcher / title card): black, GamePocket pixel font,
-        // white title, grey line under it, left-aligned and vertically centred. Positions are
+        // Start-screen look (Android launcher / title card): near-black, Silkscreen pixel font,
+        // mint title, olive line under it, left-aligned and vertically centred. Positions are
         // whole pixels and the font is baked at whole multiples of its pixel grid, so the
         // glyphs stay sharp.
         const char* title = "Rockstar Table Tennis";
@@ -175,9 +175,9 @@ class FpsOverlayDialog : public rex::ui::ImGuiDialog {
         const float x = std::floor(viewport->Pos.x + viewport->Size.y * 0.08f);
         const float y = std::floor(viewport->Pos.y +
                                    (viewport->Size.y - (title_px + gap + line_px)) * 0.5f);
-        draw->AddText(loading_font_, title_px, ImVec2(x, y), IM_COL32(250, 250, 250, 255), title);
+        draw->AddText(loading_font_, title_px, ImVec2(x, y), IM_COL32(191, 242, 204, 255), title);
         draw->AddText(loading_sub_font_, line_px, ImVec2(x, y + title_px + gap),
-                      IM_COL32(154, 154, 154, 255), line);
+                      IM_COL32(138, 147, 122, 255), line);
       } else {
         const char* message = "LOADING MAIN MENU...";
         auto* font = loading_font_ ? loading_font_ : ImGui::GetFont();
@@ -452,9 +452,9 @@ class TabletennisApp : public rex::ReXApp {
     // TrueType face baked at 3x size, with extra raster resolution for DPI.
     if (atlas->Fonts.empty()) atlas->AddFontDefault();
 #if defined(__ANDROID__)
-    // The app copies the start screen's GamePocket pixel font out of the APK and passes its
-    // path in TT_UI_FONT. One font pixel is 1/20 em, so 40 px and 20 px give exactly 2 and 1
-    // screen pixels per font pixel; no oversampling keeps the edges hard.
+    // The app copies the start screen's Silkscreen pixel font out of the APK and passes its
+    // path in TT_UI_FONT. The font is 10.24 of its own pixels high, so 40.96 px and 20.48 px
+    // give exactly 4 and 2 screen pixels per font pixel; no oversampling keeps the edges hard.
     if (const char* ui_font = std::getenv("TT_UI_FONT");
         ui_font && std::filesystem::exists(ui_font)) {
       ImFontConfig pixel;
@@ -462,8 +462,8 @@ class TabletennisApp : public rex::ReXApp {
       pixel.OversampleV = 1;
       pixel.PixelSnapH = true;
       static const ImWchar pixel_ranges[] = {0x20, 0x7E, 0};
-      loading_font_ = atlas->AddFontFromFileTTF(ui_font, 40.0f, &pixel, pixel_ranges);
-      loading_sub_font_ = atlas->AddFontFromFileTTF(ui_font, 20.0f, &pixel, pixel_ranges);
+      loading_font_ = atlas->AddFontFromFileTTF(ui_font, 40.96f, &pixel, pixel_ranges);
+      loading_sub_font_ = atlas->AddFontFromFileTTF(ui_font, 20.48f, &pixel, pixel_ranges);
       if (loading_font_ && loading_sub_font_) {
         REXLOG_INFO("Tabletennis: loading screen uses the start-screen font {}", ui_font);
         return;

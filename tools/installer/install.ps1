@@ -32,7 +32,7 @@ $DIM   = [System.Drawing.Color]::FromArgb(74, 74, 74)
 $ICON  = [System.Drawing.Color]::FromArgb(122, 122, 122)
 
 $fonts = New-Object System.Drawing.Text.PrivateFontCollection
-$fontFile = Join-Path $PSScriptRoot '..\..\stage2\app\assets\fonts\GamePocket-Regular.ttf'
+$fontFile = Join-Path $PSScriptRoot 'GamePocket-Regular.ttf'
 $family = $null
 if (Test-Path $fontFile) {
   try { $fonts.AddFontFile((Resolve-Path $fontFile).Path); $family = $fonts.Families[0] } catch { }

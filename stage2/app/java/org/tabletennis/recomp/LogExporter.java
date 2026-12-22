@@ -20,7 +20,6 @@ final class LogExporter {
     private LogExporter() {}
 
     static String export(Context c, Uri destination) {
-        int count = 0;
         OutputStream raw;
         try {
             raw = c.getContentResolver().openOutputStream(destination, "w");
@@ -28,11 +27,28 @@ final class LogExporter {
             raw = null;
         }
         if (raw == null) return "Could not open the destination file.";
+        try {
+            return "Saved " + write(c, raw, -1) + " log file(s) plus logcat and a device report.";
+        } catch (IOException e) {
+            return "Log export failed: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Writes the zip and closes the stream; returns how many log files went in. uploadedUntil is
+     * -1 for an export (everything). For an upload it's the end of the last session sent: older
+     * runs that went up already are left out, and so is the hot-code listing (it holds pieces of
+     * the game's own code, which never leaves the device by itself).
+     */
+    static int write(Context c, OutputStream raw, long uploadedUntil) throws IOException {
+        boolean upload = uploadedUntil >= 0;
+        int count = 0;
         try (ZipOutputStream zip = new ZipOutputStream(raw)) {
             for (File dir : new File[]{GameFiles.logsDir(c), new File(GameFiles.baseDir(c), "logs")}) {
                 File[] files = dir.listFiles(File::isFile);
                 if (files == null) continue;
                 for (File f : files) {
+                    if (upload && f.getName().contains("hotcode")) continue;
                     addFile(zip, dir.getParentFile().getName() + "_" + f.getName(), f);
                     count++;
                 }
@@ -41,6 +57,8 @@ final class LogExporter {
                     File[] inner = d.listFiles(File::isFile);
                     if (inner == null) continue;
                     for (File f : inner) {
+                        if (upload && (f.lastModified() <= uploadedUntil
+                                || f.getName().contains("hotcode"))) continue;
                         addFile(zip, d.getName() + "/" + f.getName(), f);
                         count++;
                     }
@@ -48,10 +66,8 @@ final class LogExporter {
             }
             addText(zip, "report.txt", report(c));
             addText(zip, "logcat.txt", logcat());
-            return "Saved " + count + " log file(s) plus logcat and a device report.";
-        } catch (IOException e) {
-            return "Log export failed: " + e.getMessage();
         }
+        return count;
     }
 
     private static String report(Context c) {

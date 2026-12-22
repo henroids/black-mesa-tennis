@@ -1,19 +1,25 @@
 package org.tabletennis.recomp;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.view.View;
 
 import java.util.Random;
 
 /**
- * A small Pong that plays itself on the start screen, turned vertical (paddles at the top and
- * bottom). Ported from the owner's canvas Pong (github.com/henroids/not_portfolio, js/script.js):
- * same rules (ball speeds up 5% per hit, the paddle's motion bends the ball, a missed ball
- * scores for the other side and is served again from the centre) and the same 3x5 pixel
- * digits, but both paddles are computer players and everything is drawn on a coarse pixel grid
- * in the start screen's colours.
+ * The start screen's background: a board of bulbs on which a small Pong plays itself, paddles at
+ * the left and right edges. Ported from the owner's canvas Pong (github.com/henroids/not_portfolio,
+ * js/script.js): same rules (ball speeds up 5% per hit, the paddle's motion bends the ball, a
+ * missed ball scores for the other side and is served again from the centre) and the same 3x5
+ * digits, but both paddles are computer players. One game pixel is one bulb. The bulb board is
+ * the one of Sunflower Seeds Native (dev.peanuts.ui.BulbBoard).
+ *
+ * The game is computed on a court standing upright (paddles move along x, the ball flies along
+ * y); drawing turns it on its side.
  */
 final class PongView extends View {
     // 3x5 digits, row by row (from the original).
@@ -22,25 +28,36 @@ final class PongView extends View {
             "101101111001001", "111100111001111", "111100111101111", "111001001001001",
             "111101111101111", "111101111001111"};
 
-    private final Paint white = new Paint(), grey = new Paint(), dim = new Paint();
-    private final Random random = new Random();
-    private final float cell;  // one game pixel, in screen pixels
+    private static final int UNLIT = 0xFF141912;
+    private static final long FRAME_MS = 33;
 
-    // Court in game pixels; positions are centres.
+    private final Paint unlit = new Paint(), lit = new Paint(Paint.ANTI_ALIAS_FLAG),
+            faint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Random random = new Random();
+    private final int cell;  // one bulb, in screen pixels
+
+    // Court in bulbs; positions are centres.
     private float w, h;
-    private final float paddleW = 10, paddleH = 2, ball = 2;
+    private final float paddleW = 14, paddleH = 2, ball = 2;
     private final float[] paddleX = new float[2], paddleVx = new float[2], aimError = new float[2];
     private float bx, by, vx, vy, serveIn;
     private final int[] score = new int[2];
     private long lastNanos;
     private boolean running;
 
-    PongView(Context context, int whiteColor, int greyColor, int dimColor) {
+    PongView(Context context) {
         super(context);
-        cell = Math.max(2, Math.round(3 * context.getResources().getDisplayMetrics().density));
-        white.setColor(whiteColor);
-        grey.setColor(greyColor);
-        dim.setColor(dimColor);
+        cell = Math.max(4, Math.round(5 * context.getResources().getDisplayMetrics().density));
+        Bitmap bulb = Bitmap.createBitmap(cell, cell, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(UNLIT);
+        new Canvas(bulb).drawCircle(cell / 2f, cell / 2f, cell * 0.36f, p);
+        unlit.setShader(new BitmapShader(bulb, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
+        lit.setColor(Board.AMBER);
+        lit.setAlpha(190);
+        faint.setColor(Board.AMBER);
+        faint.setAlpha(60);
+        setBackgroundColor(Board.BG);
         setFocusable(false);
     }
 
@@ -52,8 +69,8 @@ final class PongView extends View {
     }
 
     @Override protected void onSizeChanged(int width, int height, int oldW, int oldH) {
-        w = (float) Math.floor(width / cell);
-        h = (float) Math.floor(height / cell);
+        w = height / cell;  // the court lies on its side
+        h = width / cell;
         paddleX[0] = paddleX[1] = w / 2;
         reset();
     }
@@ -105,8 +122,8 @@ final class PongView extends View {
             paddleX[p] = Math.max(paddleW / 2, Math.min(w - paddleW / 2, paddleX[p] + move));
             paddleVx[p] = dt > 0 ? (paddleX[p] - before) / dt : 0;
         }
-        collide(0, 2 + paddleH / 2, vy < 0);
-        collide(1, h - 2 - paddleH / 2, vy > 0);
+        collide(0, 1 + paddleH / 2, vy < 0);
+        collide(1, h - 1 - paddleH / 2, vy > 0);
     }
 
     private void collide(int p, float py, boolean coming) {
@@ -125,34 +142,41 @@ final class PongView extends View {
         if (running && lastNanos != 0) update(Math.min(0.05f, (now - lastNanos) / 1e9f));
         lastNanos = now;
 
-        // Net: a dashed line across the middle.
+        c.drawRect(0, 0, getWidth(), getHeight(), unlit);
+        // Net: a dashed line down the middle.
         float mid = (float) Math.floor(h / 2);
-        for (float x = 0; x < w; x += 4) block(c, dim, x, mid, 2, 1);
-        // Scores at the left, each in its own half, like the original's.
-        digits(c, score[0], 2, mid - 8);
-        digits(c, score[1], 2, mid + 3);
+        for (float x = 0; x < w; x += 4) block(c, faint, x, mid, 2, 1);
+        // Scores at the bottom, either side of the net.
+        String left = Integer.toString(score[0]);
+        digits(c, left, (int) mid - 3 - left.length() * 4, (int) w - 8);
+        digits(c, Integer.toString(score[1]), (int) mid + 5, (int) w - 8);
         // Paddles and ball.
-        block(c, white, paddleX[0] - paddleW / 2, 2, paddleW, paddleH);
-        block(c, white, paddleX[1] - paddleW / 2, h - 2 - paddleH, paddleW, paddleH);
+        block(c, lit, paddleX[0] - paddleW / 2, 1, paddleW, paddleH);
+        block(c, lit, paddleX[1] - paddleW / 2, h - 1 - paddleH, paddleW, paddleH);
         if (vx != 0 || vy != 0 || ((int) (serveIn * 4)) % 2 == 0) {
-            block(c, white, bx - ball / 2, by - ball / 2, ball, ball);
+            block(c, lit, bx - ball / 2, by - ball / 2, ball, ball);
         }
-        if (running) postInvalidateOnAnimation();
+        if (running) postInvalidateDelayed(FRAME_MS);
     }
 
-    private void digits(Canvas c, int value, float x, float y) {
-        String s = Integer.toString(value);
+    private void digits(Canvas c, String s, int column, int row) {
         for (int i = 0; i < s.length(); i++) {
             String bits = DIGITS[s.charAt(i) - '0'];
             for (int k = 0; k < 15; k++) {
-                if (bits.charAt(k) == '1') block(c, grey, x + i * 4 + k % 3, y + k / 3, 1, 1);
+                if (bits.charAt(k) == '1') bulb(c, faint, column + i * 4 + k % 3, row + k / 3);
             }
         }
     }
 
-    /** Fills whole game pixels, so every edge lands on the pixel grid. */
+    /** Lights a block of the court; x is the court's paddle axis, so it goes down the screen. */
     private void block(Canvas c, Paint paint, float x, float y, float bw, float bh) {
-        float left = Math.round(x) * cell, top = Math.round(y) * cell;
-        c.drawRect(left, top, left + Math.round(bw) * cell, top + Math.round(bh) * cell, paint);
+        int row = Math.round(x), column = Math.round(y);
+        for (int i = 0; i < Math.round(bw); i++) {
+            for (int k = 0; k < Math.round(bh); k++) bulb(c, paint, column + k, row + i);
+        }
+    }
+
+    private void bulb(Canvas c, Paint paint, int column, int row) {
+        c.drawCircle((column + 0.5f) * cell, (row + 0.5f) * cell, cell * 0.36f, paint);
     }
 }

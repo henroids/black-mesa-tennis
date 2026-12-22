@@ -51,7 +51,7 @@ public final class GameActivity extends SDLActivity {
         setEnv("HOME", base.getAbsolutePath());
         if (settings.hiddenPasses == 1) setEnv("TT_DRAW_ALL_PASSES", "1");
         // The "Loading main menu" screen (drawn natively) uses the start screen's pixel font.
-        File uiFont = copyAsset("fonts/GamePocket-Regular.ttf", new File(getFilesDir(), "GamePocket-Regular.ttf"));
+        File uiFont = copyAsset("fonts/Silkscreen-Regular.ttf", new File(getFilesDir(), "Silkscreen-Regular.ttf"));
         if (uiFont != null) setEnv("TT_UI_FONT", uiFont.getAbsolutePath());
         if (settings.perfLog) {
             // Native sampling profiler: writes logs/profile.txt every 10 seconds.
@@ -222,45 +222,32 @@ public final class GameActivity extends SDLActivity {
         android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show();
     }
 
-    // Return-to-start pop-up in the start screen's style: black, GamePocket font, inverted
-    // white bar on the selected row, A to select, B to keep playing.
+    // Return-to-start pop-up in the start screen's look (Board): mint on the selected row, A to
+    // select, B to keep playing.
     private int quitChoice;  // 0 = keep playing, 1 = return
     private android.widget.TextView[] quitRows;
 
     private void showQuitDialog() {
         if (quitDialog != null && quitDialog.isShowing()) return;
-        android.graphics.Typeface font;
-        try {
-            font = android.graphics.Typeface.createFromAsset(getAssets(), "fonts/GamePocket-Regular.ttf");
-        } catch (RuntimeException e) {
-            font = android.graphics.Typeface.MONOSPACE;
-        }
-        final int white = android.graphics.Color.rgb(250, 250, 250);
-        final int grey = android.graphics.Color.rgb(154, 154, 154);
-        final int iconGrey = android.graphics.Color.rgb(122, 122, 122);
-
+        Board.init(this);
         android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
-        panel.setPadding(dp(18), dp(16), dp(18), dp(12));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(android.graphics.Color.BLACK);
-        bg.setStroke(dp(1), android.graphics.Color.rgb(74, 74, 74));
-        panel.setBackground(bg);
+        panel.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
 
-        android.widget.TextView title = quitText(font, 18, white);
-        title.setText("Return to start screen?");
-        panel.addView(title);
-        android.widget.TextView note = quitText(font, 13, grey);
-        note.setText("The game will close. The current match is lost.");
-        note.setPadding(0, dp(6), 0, dp(12));
+        android.widget.TextView title = Board.label(this, "Return to start screen?", 14, Board.ON_STRIP);
+        title.setBackgroundColor(Board.STRIP);
+        title.setPadding(dp(16), dp(10), dp(16), dp(10));
+        panel.addView(title, new android.widget.LinearLayout.LayoutParams(-1, -2));
+        android.widget.TextView note = Board.text(this,
+                "The game will close. The current match is lost.", 14, Board.LABEL, 400);
+        note.setPadding(dp(16), dp(12), dp(16), dp(10));
         panel.addView(note);
 
         String[] labels = {"Keep playing", "Return to start screen"};
         quitRows = new android.widget.TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
-            android.widget.TextView row = quitText(font, 17, white);
-            row.setText(labels[i]);
-            row.setPadding(dp(10), dp(3), dp(10), dp(3));
+            android.widget.TextView row = Board.text(this, labels[i], 16, Board.TEXT, 600);
+            row.setPadding(dp(16), dp(10), dp(16), dp(10));
             final int index = i;
             row.setOnClickListener(v -> {
                 if (quitChoice == index) chooseQuit(); else { quitChoice = index; renderQuit(); }
@@ -270,15 +257,6 @@ public final class GameActivity extends SDLActivity {
             quitRows[i] = row;
             panel.addView(row, new android.widget.LinearLayout.LayoutParams(-1, -2));
         }
-
-        android.widget.LinearLayout help = new android.widget.LinearLayout(this);
-        help.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.END);
-        help.setPadding(0, dp(12), 0, 0);
-        help.addView(quitGlyph(font, "A", iconGrey));
-        help.addView(quitHelp(font, "Select", grey));
-        help.addView(quitGlyph(font, "B", iconGrey));
-        help.addView(quitHelp(font, "Back", grey));
-        panel.addView(help, new android.widget.LinearLayout.LayoutParams(-1, -2));
 
         quitDialog = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
         android.widget.FrameLayout dim = new android.widget.FrameLayout(this);
@@ -324,45 +302,14 @@ public final class GameActivity extends SDLActivity {
         if (quitRows == null) return;
         for (int i = 0; i < quitRows.length; i++) {
             boolean on = i == quitChoice;
-            quitRows[i].setBackgroundColor(on ? android.graphics.Color.rgb(250, 250, 250)
-                                              : android.graphics.Color.BLACK);
-            quitRows[i].setTextColor(on ? android.graphics.Color.BLACK
-                                        : android.graphics.Color.rgb(250, 250, 250));
+            quitRows[i].setBackgroundColor(on ? Board.MINT : Board.CELL);
+            quitRows[i].setTextColor(on ? Board.BG : Board.TEXT);
         }
     }
 
     private void chooseQuit() {
         if (quitChoice == 1) returnToLauncher();
         else if (quitDialog != null) quitDialog.dismiss();
-    }
-
-    private android.widget.TextView quitText(android.graphics.Typeface font, int sp, int color) {
-        android.widget.TextView t = new android.widget.TextView(this);
-        t.setTypeface(font);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        t.setIncludeFontPadding(false);
-        return t;
-    }
-
-    private android.widget.TextView quitHelp(android.graphics.Typeface font, String s, int color) {
-        android.widget.TextView t = quitText(font, 14, color);
-        t.setText(s);
-        t.setPadding(dp(4), 0, dp(12), 0);
-        return t;
-    }
-
-    private android.widget.TextView quitGlyph(android.graphics.Typeface font, String s, int color) {
-        android.widget.TextView t = quitText(font, 11, android.graphics.Color.BLACK);
-        t.setText(s);
-        t.setGravity(android.view.Gravity.CENTER);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(color);
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        t.setBackground(g);
-        t.setMinWidth(dp(20));
-        t.setMinHeight(dp(20));
-        return t;
     }
 
     private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }

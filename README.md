@@ -185,7 +185,7 @@ If a stage fails, it says so and leaves a log zip (`~/tt-android/tt-stage1-logs.
 3. **Game disc → Choose**, and pick your ISO on the device. It is copied into the app's own folder
    once (keep the screen on until it says *Disc ready*).
 4. *(Snapdragon 8 Gen 2 devices)* **Import driver**, pick a Turnip driver package (`.zip` /
-   `.adpkg`), and select it under **GPU driver**. On other chips, try the system driver first.
+   `.adpkg`), and select it under **Settings → GPU driver**. On other chips, try the system driver first.
 5. Choose **Play**. The first time you visit each screen, there's a short stutter while shaders
    are prepared. They're kept for later sessions, so it settles down after one pass through the
    menus.
@@ -213,6 +213,7 @@ recommended settings (720p, FXAA, Turnip Gen8 V39, Hidden passes Skipped):
 | **GPU driver** | System · imported drivers | On the Thor, Turnip Gen8 V38/V39 are the fastest; Qualcomm's own driver measured much slower there in early builds (~25 FPS) with graphical errors. On the Retroid Pocket Duo it's the other way round: the system driver is the one that works (the Turnip builds tried crash at the first serve). |
 | **Hidden passes** | Skipped · Drawn | *Skipped* leaves out rendering work that had no visible effect in testing and copies finished images straight into textures. Over several builds these shortcuts took Thor rallies from around 40 FPS to 60 (not measured as one on/off comparison); *Drawn* turns them all off. It was checked in a few venues and modes only, so if anything looks wrong, set **Drawn** and compare, and please report it. |
 | **Performance log** | Off · On | Records a performance profile for problem reports. Leave it off for normal play. |
+| **Send logs to GitHub** | Off · On | For the project's owner: sends each finished session's logs to his private log repository. Off unless a GitHub key for that repository is entered; without one the app never goes online. |
 
 Always on (not settings): the game's own 60 FPS cap (on a 60 Hz screen mode where the device has
 one), graphics programs prepared completely before first use (no missing objects; they're saved,
@@ -252,7 +253,7 @@ The game uses a controller, mapped like an Xbox 360 pad. Extra shortcuts while p
 
 Open an issue with:
 1. what happened and where (venue, characters, mode), plus a screenshot (L3 + R3);
-2. the log zip from the start screen: **Performance log → On**, reproduce, then **Export logs**.
+2. the log zip from the start screen: **Settings → Logs → Performance log: On**, reproduce, then **Export logs** there.
    It contains logs and a device report only, no game files.
 
 Please don't attach ISOs, APKs or other game files.
@@ -277,7 +278,7 @@ Built on the work of:
 - **[Table-Tennis-Rockstar-PC](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC)** by davidptrssvea: the PC static recompilation this port is based on (MIT).
 - **[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk)**: the recompiler and runtime (derived from the Xenia project).
 - **[MCLA Android port](https://github.com/gabrielbskk/mcla-recomp-android-g)**: Android build layout and custom driver loading (GPL-3.0).
-- **[libadrenotools](https://github.com/bylaws/libadrenotools)**, **SDL3**, and the **GamePocket** font (SIL OFL).
+- **[libadrenotools](https://github.com/bylaws/libadrenotools)**, **SDL3**, and the fonts **Silkscreen**, **VT323**, **Space Grotesk** and **GamePocket** (SIL OFL).
 
 This repository is distributed under the **GPL-3.0** ([LICENSE](LICENSE)); details in [NOTICE.md](NOTICE.md).
 

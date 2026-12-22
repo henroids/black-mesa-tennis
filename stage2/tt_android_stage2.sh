@@ -115,7 +115,7 @@ LIBCXX=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -path '*aarch64-linux
 [ -n "$LIBCXX" ] || fail "libc++_shared.so not found in the NDK"
 cp "$LIBCXX" "$J/"
 cp "$WORK/dist/assets/resource/flash/flash.rpf" "$APP/app/assets/flash.rpf"
-cp -r "$KIT2/app/assets/." "$APP/app/assets/"   # GamePocket pixel font (SIL OFL)
+cp -r "$KIT2/app/assets/." "$APP/app/assets/"   # fonts (SIL OFL)
 # symbol lists for the runtime libraries (SDK code only), so profiler offsets can be named
 mkdir -p "$APP/app/assets/syms"
 NM=$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-nm | head -1)

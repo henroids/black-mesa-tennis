@@ -11,7 +11,7 @@ about: Something doesn't work or looks wrong
 
 **Screenshot** (in game: press L3 + R3):
 
-**Logs:** on the start screen set *Performance log → On*, reproduce the problem, then
+**Logs:** on the start screen set *Settings → Logs → Performance log: On*, reproduce the problem, then
 *Export logs* and attach the zip. For build problems attach `~/tt-android/tt-stage1-logs.zip`
 or `tt-stage2-logs.zip`.
 

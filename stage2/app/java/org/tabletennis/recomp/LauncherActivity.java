@@ -1,13 +1,11 @@
 package org.tabletennis.recomp;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Presentation;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
-import android.graphics.Paint;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.BatteryManager;
@@ -15,18 +13,20 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.OpenableColumns;
+import android.text.InputType;
+import android.text.TextUtils;
 import android.text.format.DateFormat;
 import android.view.Display;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
@@ -34,325 +34,456 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.libsdl.app.R;  // the app's namespace is org.libsdl.app
 
 /**
- * Start screen in the style of the Analogue OS menu: black, pixel font, an inverted white bar
- * for the selected row, values changed with left/right, A to select, B to back.
- * The Thor's second screen (if present) shows a title card.
+ * The start screen: Home (the game with its Play button, and the main settings as status boxes)
+ * and Settings (sections at the left, the section's rows at the right). Layout and look are those
+ * of the owner's Sunflower Seeds Native (see Board). A device's second screen shows a title card.
  */
 public final class LauncherActivity extends Activity {
     private static final int REQUEST_ISO = 1;
     private static final int REQUEST_DRIVER = 2;
     private static final int REQUEST_LOGS = 3;
 
-    static final int BLACK = Color.BLACK;
-    static final int WHITE = Color.rgb(250, 250, 250);
-    static final int GREY = Color.rgb(154, 154, 154);
-    static final int DIM = Color.rgb(74, 74, 74);
-    static final int ICON = Color.rgb(122, 122, 122);
+    private static final int PAGE_DP = 900, SIDEBAR_DP = 196, GUTTER_DP = 20;
+    private static final long MESSAGE_MS = 9000;
+    private static final String[] RESOLUTIONS = {"720p", "1440p"};
+    private static final String[] AA = {"Off", "FXAA", "FXAA+"};
+
+    /** The Settings sections: name, icon. */
+    private static final String[] SECTIONS = {"Game", "Graphics", "GPU driver", "Logs", "App"};
+    private static final int[] SECTION_ICONS = {R.drawable.sb_game, R.drawable.sb_graphics,
+            R.drawable.sb_driver, R.drawable.sb_logs, R.drawable.sb_app};
+    private static final int GAME = 0, GRAPHICS = 1, DRIVER = 2, LOGS = 3, APP = 4;
 
     private Settings settings;
-    private Typeface font;
-    private final List<Row> rows = new ArrayList<>();
-    private int selected;
-    private LinearLayout list;
-    private TextView clock, battery, message;
+    private List<String> driverIds = new ArrayList<>();
+    private String driver = DriverManager.SYSTEM;
     private boolean busy;
     private String isoProgress;
+
+    private PongView board;
+    private FrameLayout pages;
+    private View home;            // null while Settings shows
+    private TextView clock, message, discLine, play;
+    private Board.Cell resolutionCell, aaCell, driverCell, fpsCell;
+    private int section = GAME;
+    private LinearLayout pane;    // the section's rows; null while Home shows
+    private final List<View> rowViews = new ArrayList<>();
+    private final List<View> entries = new ArrayList<>();
     private TitleCard titleCard;
-    private PongView pong;
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() { updateClock(); handler.postDelayed(this, 15000); }
     };
-
-    /** One menu line. */
-    private abstract static class Row {
-        final String label;
-        TextView labelView, valueView;
-        LinearLayout view;
-        Row(String label) { this.label = label; }
-        String value() { return ""; }
-        void activate() { }
-        void change(int direction) { }
-        boolean changeable() { return false; }
-    }
-
-    private final class Choice extends Row {
-        final String[] values;
-        final int[] index;
-        final Runnable onChange;
-        Choice(String label, String[] values, int[] index, Runnable onChange) {
-            super(label);
-            this.values = values; this.index = index; this.onChange = onChange;
-        }
-        @Override String value() { return values[index[0]]; }
-        @Override boolean changeable() { return true; }
-        @Override void change(int d) {
-            index[0] = (index[0] + d + values.length) % values.length;
-            onChange.run();
-        }
-        @Override void activate() { change(1); }
-    }
-
-    // Boxed settings so Choice rows can edit them in place.
-    private final int[] resolution = new int[1], aa = new int[1], showFps = new int[1],
-            driver = new int[1], perfLog = new int[1], hiddenPasses = new int[1];
-    private List<String> driverIds = new ArrayList<>();
+    private final Runnable hideMessage = () -> message.setVisibility(View.GONE);
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Board.init(this);
         settings = Settings.load(this);
         clearShaderCacheAfterUpdate();
         GameFiles.prepareFolders(this);
-        try {
-            font = Typeface.createFromAsset(getAssets(), "fonts/GamePocket-Regular.ttf");
-        } catch (RuntimeException e) {
-            font = Typeface.MONOSPACE;
-        }
-        resolution[0] = settings.resolution;
-        aa[0] = settings.aa;
-        showFps[0] = settings.showFps ? 1 : 0;
-        perfLog[0] = settings.perfLog ? 1 : 0;
-        hiddenPasses[0] = settings.hiddenPasses;
         loadDrivers();
-        buildRows();
-        buildScreen();
+
+        FrameLayout root = new FrameLayout(this);
+        board = new PongView(this);
+        root.addView(board, new FrameLayout.LayoutParams(-1, -1));
+        pages = new FrameLayout(this);
+        root.addView(pages, new FrameLayout.LayoutParams(-1, -1));
+        message = Board.text(this, "", 14, Board.TEXT, 400);
+        message.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
+        message.setPadding(dp(16), dp(9), dp(16), dp(9));
+        message.setMaxLines(3);
+        message.setVisibility(View.GONE);
+        FrameLayout.LayoutParams mp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        mp.setMargins(dp(GUTTER_DP), 0, dp(GUTTER_DP), dp(14));
+        root.addView(message, mp);
+        setContentView(root);
+        Board.watchFocus(getWindow());
+        showHome(false);
+
         String crashed = DriverManager.consumeCrashMarker(this);
         if (crashed != null) {
             try { DriverManager.select(this, DriverManager.SYSTEM); } catch (Exception ignored) { }
             loadDrivers();
             say("Last session with " + crashed + " didn't close cleanly. Using system driver.");
+            refresh();
         }
-        render();
     }
 
     @Override protected void onResume() {
         super.onResume();
         hideSystemBars();
         handler.post(tick);
-        if (pong != null) pong.setRunning(true);
-        if (!busy) { loadDrivers(); render(); }
+        board.setRunning(true);
+        if (!busy) { loadDrivers(); refresh(); }
         showTitleCard();
+        LogUpload.send(this, false, this::say);
     }
 
     @Override protected void onPause() {
         handler.removeCallbacks(tick);
-        if (pong != null) pong.setRunning(false);
+        board.setRunning(false);
         if (titleCard != null) { titleCard.dismiss(); titleCard = null; }
         super.onPause();
     }
 
-    // ------------------------------------------------------------------ menu
+    // ------------------------------------------------------------------ Home
 
-    private void buildRows() {
-        rows.clear();
-        rows.add(new Row("Play") {
-            @Override String value() { return GameFiles.findIso(LauncherActivity.this) == null ? "No disc" : ""; }
-            @Override void activate() { launch(); }
-        });
-        rows.add(new Row("Game disc") {
-            @Override String value() {
-                if (isoProgress != null) return isoProgress;
-                File iso = GameFiles.findIso(LauncherActivity.this);
-                return iso == null ? "Choose" : iso.getName();
-            }
-            @Override void activate() { if (!busy) pick(REQUEST_ISO); }
-        });
-        Runnable save = this::saveSettings;
-        rows.add(new Choice("Resolution", new String[]{"720p", "1440p (2x)"}, resolution, save));
-        rows.add(new Choice("Anti-aliasing", new String[]{"Off", "FXAA", "FXAA extreme"}, aa, save));
-        rows.add(new Choice("Show FPS", new String[]{"Off", "On"}, showFps, save));
-        rows.add(new Row("GPU driver") {
-            @Override String value() { return driverLabel(driverIds.get(driver[0])); }
-            @Override boolean changeable() { return true; }
-            @Override void change(int d) {
-                driver[0] = (driver[0] + d + driverIds.size()) % driverIds.size();
-                try { DriverManager.select(LauncherActivity.this, driverIds.get(driver[0])); }
-                catch (Exception e) { say("Couldn't save driver choice."); }
-            }
-            @Override void activate() { change(1); }
-        });
-        rows.add(new Row("Import driver") {
-            @Override void activate() { if (!busy) pick(REQUEST_DRIVER); }
-        });
-        rows.add(new Row("Remove driver") {
-            @Override String value() {
-                String id = driverIds.get(driver[0]);
-                return DriverManager.SYSTEM.equals(id) ? "" : driverLabel(id);
-            }
-            @Override void activate() { removeDriver(); }
-        });
-        rows.add(new Choice("Hidden passes", Settings.HIDDEN_PASS_LABELS, hiddenPasses, save));
-        rows.add(new Choice("Performance log", new String[]{"Off", "On"}, perfLog, save));
-        rows.add(new Row("Export logs") {
-            @Override void activate() { exportLogs(); }
-        });
-        rows.add(new Row("Quit") {
-            @Override void activate() { quitApp(); }
-        });
-    }
+    private void showHome(boolean fromSettings) {
+        pane = null;
+        rowViews.clear();
+        entries.clear();
+        LinearLayout page = column();
 
-    private void saveSettings() {
-        settings.resolution = resolution[0];
-        settings.aa = aa[0];
-        settings.showFps = showFps[0] == 1;
-        settings.perfLog = perfLog[0] == 1;
-        settings.hiddenPasses = hiddenPasses[0];
-        settings.save(this);
-    }
+        // The purple strip: name, clock and battery, the Settings gear.
+        LinearLayout strip = row();
+        strip.setBackgroundColor(Board.STRIP);
+        strip.setPadding(dp(16), dp(5), dp(8), dp(5));
+        TextView title = Board.label(this, "Table Tennis", 20, Board.ON_STRIP);
+        title.setSingleLine();
+        strip.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        clock = Board.label(this, "", 11, Board.ON_STRIP);
+        clock.setPadding(0, 0, dp(14), 0);
+        strip.addView(clock);
+        LinearLayout gear = new LinearLayout(this);
+        gear.setOrientation(LinearLayout.VERTICAL);
+        gear.setGravity(Gravity.CENTER_HORIZONTAL);
+        gear.setPadding(dp(6), dp(3), dp(6), dp(3));
+        gear.addView(Board.tile(this, R.drawable.sb_settings), new LinearLayout.LayoutParams(dp(34), dp(34)));
+        TextView caption = Board.text(this, "Settings", 10, Board.MINT, 700);
+        caption.setPadding(0, dp(2), 0, 0);
+        gear.addView(caption);
+        gear.setContentDescription("Settings");
+        Board.press(gear, v -> showSettings(section));
+        strip.addView(gear);
+        page.addView(strip);
 
-    private void loadDrivers() {
-        driverIds = new ArrayList<>();
-        driverIds.add(DriverManager.SYSTEM);
-        driverIds.addAll(DriverManager.installed(this));
-        driver[0] = Math.max(0, driverIds.indexOf(DriverManager.selected(this)));
-    }
+        // The game's card.
+        LinearLayout card = row();
+        card.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
+        card.setPadding(dp(14), dp(14), dp(18), dp(14));
+        View logo = Board.image(this, R.drawable.sb_logo);
+        logo.setBackgroundColor(Board.SLATE);
+        logo.setPadding(dp(8), dp(8), dp(8), dp(8));
+        card.addView(logo, new LinearLayout.LayoutParams(dp(116), dp(116)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(18), 0, dp(14), 0);
+        TextView name = Board.text(this, "Rockstar Table Tennis", 22, Board.TEXT, 700);
+        name.setMaxLines(2);
+        words.addView(name);
+        discLine = Board.text(this, "", 14, Board.LABEL, 400);
+        discLine.setPadding(0, dp(4), 0, 0);
+        discLine.setMaxLines(2);
+        words.addView(discLine);
+        card.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        play = Board.button(this, "Play", v -> playOrChoose());
+        play.setFocusedByDefault(true);
+        card.addView(play, new LinearLayout.LayoutParams(-2, dp(56)));
+        add(page, card, 14);
 
-    private static String driverLabel(String id) {
-        if (DriverManager.SYSTEM.equals(id)) return "System";
-        return id.length() > 22 ? id.substring(0, 21) + "…" : id;
-    }
-
-    // ------------------------------------------------------------------ layout
-
-    private void buildScreen() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(BLACK);
-
-        clock = text(14, GREY);
-        root.addView(clock, frame(Gravity.TOP | Gravity.START, dp(14), dp(8), 0, 0));
-        battery = text(14, GREY);
-        root.addView(battery, frame(Gravity.TOP | Gravity.END, 0, dp(8), dp(14), 0));
-
-        int screenW = getResources().getDisplayMetrics().widthPixels;
-        // The empty strip left of the menu: a self-playing vertical Pong (PongView).
-        pong = new PongView(this, WHITE, GREY, DIM);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(screenW / 4 - dp(40),
-                ViewGroup.LayoutParams.MATCH_PARENT, Gravity.TOP | Gravity.START);
-        plp.leftMargin = dp(20);
-        plp.topMargin = dp(34);
-        plp.bottomMargin = dp(40);
-        root.addView(pong, plp);
-
-        // The menu sits in a frame with the logo behind it: small, faint, centred on the rows.
-        // The image is drawn at its own pixel size (drawable-nodpi, no scaling) so the stitches
-        // stay sharp.
-        FrameLayout menu = new FrameLayout(this);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP);
-        lp.leftMargin = screenW / 4;
-        lp.topMargin = dp(30);
-        root.addView(menu, lp);
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(org.libsdl.app.R.drawable.menu_logo);  // app namespace is org.libsdl.app
-        logo.setScaleType(ImageView.ScaleType.CENTER);
-        menu.addView(logo, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        menu.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-        for (int i = 0; i < rows.size(); i++) addRowView(rows.get(i), i);
-
-        message = text(13, GREY);
-        message.setMaxLines(2);
-        FrameLayout.LayoutParams mlp = frame(Gravity.BOTTOM | Gravity.START, dp(14), 0, 0, dp(10));
-        mlp.width = screenW / 2;
-        root.addView(message, mlp);
-
-        LinearLayout help = new LinearLayout(this);
-        help.setGravity(Gravity.CENTER_VERTICAL);
-        help.addView(glyph("A", true)); help.addView(helpLabel("Select"));
-        help.addView(glyph("B", true)); help.addView(helpLabel("Back"));
-        help.addView(glyph("◀▶", false)); help.addView(helpLabel("Change"));
-        root.addView(help, frame(Gravity.BOTTOM | Gravity.END, 0, 0, dp(14), dp(10)));
-
-        setContentView(root);
-    }
-
-    private void addRowView(Row row, int index) {
-        LinearLayout v = new LinearLayout(this);
-        v.setOrientation(LinearLayout.HORIZONTAL);
-        v.setGravity(Gravity.CENTER_VERTICAL);
-        v.setPadding(dp(10), dp(2), dp(14), dp(2));
-        row.labelView = text(17, WHITE);
-        row.labelView.setText(row.label);
-        row.valueView = text(17, GREY);
-        row.valueView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        row.valueView.setSingleLine(true);
-        v.addView(row.labelView, new LinearLayout.LayoutParams(0, -2, 1f));
-        v.addView(row.valueView, new LinearLayout.LayoutParams(-2, -1));
-        v.setOnClickListener(view -> {
-            if (selected == index) row.activate(); else selected = index;
-            render();
-        });
-        // Our own white bar marks the selection; no system focus highlight (it drew a
-        // green box around Play).
-        v.setFocusable(false);
-        v.setDefaultFocusHighlightEnabled(false);
-        row.view = v;
-        // Fixed row height from the pixel font's own line height: the selected row's "‹ ›"
-        // come from a taller fallback font and used to make that row grow, which pushed the
-        // rows below it down every time the selection moved.
-        Paint.FontMetricsInt fm = row.labelView.getPaint().getFontMetricsInt();
-        int rowHeight = fm.descent - fm.ascent + v.getPaddingTop() + v.getPaddingBottom();
-        list.addView(v, new LinearLayout.LayoutParams(-1, rowHeight));
-    }
-
-    private void render() {
-        for (int i = 0; i < rows.size(); i++) {
-            Row r = rows.get(i);
-            boolean on = i == selected;
-            r.view.setBackgroundColor(on ? WHITE : Color.TRANSPARENT);  // logo shows through
-            r.labelView.setTextColor(on ? BLACK : WHITE);
-            String value = r.value();
-            if (on && r.changeable()) value = "‹ " + value + " ›";
-            r.valueView.setText(value);
-            r.valueView.setTextColor(on ? BLACK : GREY);
+        // The main settings as boxes; a press changes the value (Driver opens its page).
+        resolutionCell = new Board.Cell(this, "Resolution", Board.MINT, v -> {
+            settings.resolution = (settings.resolution + 1) % RESOLUTIONS.length; changed(); });
+        aaCell = new Board.Cell(this, "Anti-aliasing", Board.LAVENDER, v -> {
+            settings.aa = (settings.aa + 1) % AA.length; changed(); });
+        driverCell = new Board.Cell(this, "Driver", Board.MINT, v -> showSettings(DRIVER));
+        fpsCell = new Board.Cell(this, "Show FPS", Board.LAVENDER, v -> {
+            settings.showFps = !settings.showFps; changed(); });
+        LinearLayout cells = new LinearLayout(this);
+        Board.Cell[] all = {resolutionCell, aaCell, driverCell, fpsCell};
+        for (int i = 0; i < all.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) lp.leftMargin = dp(8);
+            cells.addView(all[i].view, lp);
         }
+        add(page, cells, 14);
+
+        show(scroll(page));
+        home = page;
+        refresh();
+        (fromSettings ? gear : play).requestFocus();
+    }
+
+    private void playOrChoose() {
+        if (busy) { say("Wait for the copy to finish."); return; }
+        if (GameFiles.findIso(this) == null) pick(REQUEST_ISO); else launch();
+    }
+
+    // ------------------------------------------------------------------ Settings
+
+    private void showSettings(int which) {
+        home = null;
+        clock = null;
+        entries.clear();
+        LinearLayout page = column();
+        page.setOrientation(LinearLayout.HORIZONTAL);
+
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout head = row();
+        TextView back = Board.text(this, "‹", 24, Board.TEXT, 700);
+        back.setGravity(Gravity.CENTER);
+        back.setIncludeFontPadding(false);
+        back.setBackground(Board.box(this, Board.TINT, Board.LINE, 1));
+        back.setContentDescription("Back");
+        Board.press(back, v -> showHome(true));
+        head.addView(back, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        TextView title = Board.label(this, "Settings", 15, Board.TEXT);
+        title.setPadding(dp(12), 0, 0, 0);
+        title.setSingleLine();
+        head.addView(title);
+        side.addView(head);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
+        list.setPadding(dp(5), dp(5), dp(5), dp(5));
+        for (int i = 0; i < SECTIONS.length; i++) {
+            final int index = i;
+            LinearLayout e = row();
+            e.setPadding(dp(9), 0, dp(9), 0);
+            e.setId(View.generateViewId());
+            e.addView(Board.image(this, SECTION_ICONS[i]), new LinearLayout.LayoutParams(dp(26), dp(26)));
+            TextView t = Board.text(this, SECTIONS[i], 15, Board.TEXT, 600);
+            t.setPadding(dp(10), 0, 0, 0);
+            t.setSingleLine();
+            e.addView(t);
+            Board.press(e, v -> showSection(index));
+            list.addView(e, new LinearLayout.LayoutParams(-1, dp(44)));
+            entries.add(e);
+        }
+        entries.get(entries.size() - 1).setNextFocusDownId(entries.get(entries.size() - 1).getId());
+        add(side, list, 8);
+        page.addView(scroll(side), new LinearLayout.LayoutParams(dp(SIDEBAR_DP), -1));
+
+        pane = new LinearLayout(this);
+        pane.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(0, -1, 1f);
+        pp.leftMargin = dp(18);
+        page.addView(scroll(pane), pp);
+
+        show(page);
+        showSection(which);
+        entries.get(which).requestFocus();
+    }
+
+    private void showSection(int which) {
+        section = which;
+        for (int i = 0; i < entries.size(); i++) {
+            boolean on = i == which;
+            LinearLayout e = (LinearLayout) entries.get(i);
+            e.setBackgroundColor(on ? Board.MINT : Color.TRANSPARENT);
+            e.setSelected(on);
+            e.getChildAt(0).setBackgroundColor(on ? Board.BG : Color.TRANSPARENT);  // amber on mint is hard to see
+            ((TextView) e.getChildAt(1)).setTextColor(on ? Board.BG : Board.TEXT);
+        }
+        fillSection();
+    }
+
+    /** Builds the section's rows; the focused row keeps the focus. */
+    private void fillSection() {
+        int focused = rowViews.indexOf(getCurrentFocus());
+        pane.removeAllViews();
+        rowViews.clear();
+        TextView title = Board.label(this, SECTIONS[section], 15, Board.LAVENDER);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        pane.addView(title, new LinearLayout.LayoutParams(-2, dp(42)));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
+        card.setPadding(dp(5), dp(5), dp(5), dp(5));
+        add(pane, card, 8);
+        switch (section) {
+            case GAME: gameRows(card); break;
+            case GRAPHICS: graphicsRows(card); break;
+            case DRIVER: driverRows(card); break;
+            case LOGS: logRows(card); break;
+            default: appRows(card);
+        }
+        // The D-pad: left goes to the selected section, up and down stay in the rows.
+        int entry = entries.get(section).getId();
+        for (View r : rowViews) r.setNextFocusLeftId(entry);
+        rowViews.get(0).setNextFocusUpId(rowViews.get(0).getId());
+        View last = rowViews.get(rowViews.size() - 1);
+        last.setNextFocusDownId(last.getId());
+        for (View e : entries) e.setNextFocusRightId(rowViews.get(0).getId());
+        if (focused >= 0) rowViews.get(Math.min(focused, rowViews.size() - 1)).requestFocus();
+    }
+
+    private void gameRows(LinearLayout card) {
+        File iso = GameFiles.findIso(this);
+        settingRow(card, R.drawable.sb_disc, "Game disc", isoProgress != null ? isoProgress
+                : iso == null ? "None yet. Choose your own Table Tennis ISO." : iso.getName() + " · " + size(iso),
+                () -> { if (busy) say("Wait for the copy to finish."); else pick(REQUEST_ISO); });
+    }
+
+    private void graphicsRows(LinearLayout card) {
+        settingRow(card, R.drawable.sb_resolution, "Resolution", Settings.RESOLUTION_LABELS[settings.resolution],
+                () -> { settings.resolution = (settings.resolution + 1) % RESOLUTIONS.length; changed(); });
+        settingRow(card, R.drawable.sb_aa, "Anti-aliasing", Settings.AA_LABELS[settings.aa],
+                () -> { settings.aa = (settings.aa + 1) % AA.length; changed(); });
+        settingRow(card, R.drawable.sb_fps, "Show FPS", onOff(settings.showFps),
+                () -> { settings.showFps = !settings.showFps; changed(); });
+        settingRow(card, R.drawable.sb_passes, "Hidden passes", Settings.HIDDEN_PASS_LABELS[settings.hiddenPasses],
+                () -> { settings.hiddenPasses = 1 - settings.hiddenPasses; changed(); });
+    }
+
+    private void driverRows(LinearLayout card) {
+        for (String id : driverIds) {
+            boolean on = id.equals(driver);
+            settingRow(card, on ? R.drawable.sb_selected : R.drawable.sb_driver, driverLabel(id),
+                    on ? "In use" : "Use this driver", () -> {
+                        try { DriverManager.select(this, id); } catch (Exception e) { say("Couldn't save driver choice."); }
+                        loadDrivers();
+                        refresh();
+                    });
+        }
+        settingRow(card, R.drawable.sb_import, "Import driver", "Add a driver package (.zip or .adpkg)",
+                () -> { if (busy) say("Wait for the copy to finish."); else pick(REQUEST_DRIVER); });
+        if (!DriverManager.SYSTEM.equals(driver)) {
+            settingRow(card, R.drawable.sb_remove, "Remove driver", driverLabel(driver), this::removeDriver);
+        }
+    }
+
+    private void logRows(LinearLayout card) {
+        settingRow(card, R.drawable.sb_perflog, "Performance log", onOff(settings.perfLog),
+                () -> { settings.perfLog = !settings.perfLog; changed(); });
+        settingRow(card, R.drawable.sb_export, "Export logs", "Save a zip on this device", this::exportLogs);
+        settingRow(card, R.drawable.sb_send, "Send logs to GitHub", LogUpload.on(this)
+                ? "On: each session goes to your private log repository" : "Off: needs a GitHub key", this::logKeyDialog);
+    }
+
+    private void appRows(LinearLayout card) {
+        String version;
+        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (android.content.pm.PackageManager.NameNotFoundException e) { version = "?"; }
+        settingRow(card, R.drawable.sb_quit, "Quit", "Close the app · build v" + version, this::quitApp);
+    }
+
+    /** One row: a bulb icon, the title and its value; pressing it runs the action. */
+    private void settingRow(LinearLayout card, int icon, String title, String value, Runnable action) {
+        LinearLayout r = row();
+        r.setPadding(dp(9), dp(7), dp(9), dp(7));
+        r.setMinimumHeight(dp(54));
+        r.setId(View.generateViewId());
+        r.addView(Board.tile(this, icon), new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout words = new LinearLayout(this);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.setPadding(dp(12), 0, dp(8), 0);
+        words.addView(Board.text(this, title, 15, Board.TEXT, 600));
+        TextView v = Board.text(this, value, 13, Board.LABEL, 400);
+        v.setMaxLines(2);
+        v.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        words.addView(v);
+        r.addView(words, new LinearLayout.LayoutParams(0, -2, 1f));
+        Board.press(r, x -> action.run());
+        card.addView(r);
+        rowViews.add(r);
+    }
+
+    // ------------------------------------------------------------------ values
+
+    private void changed() {
+        settings.save(this);
+        refresh();
+    }
+
+    /** Shows the current values on whatever page is up. */
+    private void refresh() {
+        if (home != null) {
+            File iso = GameFiles.findIso(this);
+            discLine.setText(isoProgress != null ? isoProgress
+                    : iso == null ? "No disc yet. Choose your own Table Tennis ISO." : "Disc ready · " + size(iso));
+            play.setText(isoProgress != null ? "Copying" : iso == null ? "Choose disc" : "Play");
+            resolutionCell.set(RESOLUTIONS[settings.resolution].toUpperCase(Locale.ROOT));
+            aaCell.set(AA[settings.aa].toUpperCase(Locale.ROOT));
+            driverCell.set(shortDriver(driver));
+            fpsCell.set(settings.showFps ? "ON" : "OFF");
+        }
+        if (pane != null) fillSection();
         updateClock();
         if (titleCard != null) titleCard.update();
     }
 
     private void updateClock() {
         if (clock == null) return;
-        clock.setText(DateFormat.getTimeFormat(this).format(new Date()));
         BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
         int level = bm == null ? -1 : bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
-        battery.setText(level > 0 ? level + "%" : "");
+        clock.setText(DateFormat.getTimeFormat(this).format(new Date()) + (level > 0 ? "  " + level + "%" : ""));
     }
+
+    private void loadDrivers() {
+        driverIds = new ArrayList<>();
+        driverIds.add(DriverManager.SYSTEM);
+        driverIds.addAll(DriverManager.installed(this));
+        driver = DriverManager.selected(this);
+        if (!driverIds.contains(driver)) driver = DriverManager.SYSTEM;
+    }
+
+    private static String driverLabel(String id) {
+        return DriverManager.SYSTEM.equals(id) ? "System" : id;
+    }
+
+    /** A driver's name for the small box: its version ("V39") when it has one. */
+    private static String shortDriver(String id) {
+        if (DriverManager.SYSTEM.equals(id)) return "SYSTEM";
+        Matcher m = Pattern.compile("[vVtT]\\d+(\\.\\d+)*").matcher(id);
+        String s = id;
+        while (m.find()) s = m.group();
+        s = s.toUpperCase(Locale.ROOT);
+        return s.length() > 8 ? s.substring(0, 8) : s;
+    }
+
+    private static String onOff(boolean on) { return on ? "On" : "Off"; }
+
+    private static String size(File f) { return String.format(Locale.ROOT, "%.2f GB", f.length() / 1e9); }
 
     // ------------------------------------------------------------------ input
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (event.getRepeatCount() > 0) return super.onKeyDown(keyCode, event);
         switch (keyCode) {
-            case KeyEvent.KEYCODE_DPAD_UP:
-                selected = (selected - 1 + rows.size()) % rows.size(); render(); return true;
-            case KeyEvent.KEYCODE_DPAD_DOWN:
-                selected = (selected + 1) % rows.size(); render(); return true;
-            case KeyEvent.KEYCODE_DPAD_LEFT:
-                rows.get(selected).change(-1); render(); return true;
-            case KeyEvent.KEYCODE_DPAD_RIGHT:
-                rows.get(selected).change(1); render(); return true;
-            case KeyEvent.KEYCODE_BUTTON_A:
-            case KeyEvent.KEYCODE_DPAD_CENTER:
-            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_BUTTON_A: {
+                View f = getCurrentFocus();
+                if (f != null && f.isClickable()) f.performClick();
+                else if (home != null) playOrChoose();
+                return true;
+            }
             case KeyEvent.KEYCODE_BUTTON_START:
-                rows.get(selected).activate(); render(); return true;
+                if (home != null) playOrChoose();
+                return true;
             case KeyEvent.KEYCODE_BUTTON_B:
-                if (selected != 0) { selected = 0; render(); return true; }
-                finish(); return true;
+                goBack();
+                return true;
+            case KeyEvent.KEYCODE_BUTTON_L1:
+            case KeyEvent.KEYCODE_BUTTON_R1:
+                if (pane != null) {
+                    int step = keyCode == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : SECTIONS.length - 1;
+                    showSection((section + step) % SECTIONS.length);
+                    entries.get(section).requestFocus();
+                }
+                return true;
             default:
                 return super.onKeyDown(keyCode, event);
         }
     }
 
+    @Override public void onBackPressed() { goBack(); }
+
+    private void goBack() {
+        if (home == null) showHome(true); else finish();
+    }
+
     // ------------------------------------------------------------------ actions
 
     private void launch() {
-        if (busy) { say("Wait for the copy to finish."); return; }
-        if (GameFiles.findIso(this) == null) { selected = 1; say("Choose your Table Tennis ISO first."); return; }
         try {
             GameFiles.prepareFolders(this);
             GameFiles.installFlashOverride(this);
@@ -378,13 +509,39 @@ public final class LauncherActivity extends Activity {
         startActivityForResult(intent, REQUEST_LOGS);
     }
 
+    /** The GitHub key for sending logs: paste, send now, turn off. */
+    private void logKeyDialog() {
+        boolean on = LogUpload.on(this);
+        EditText key = new EditText(this);
+        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setHint(on ? "Key saved. Paste a new one to replace it." : "github_pat_…");
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(20), 0, dp(20), 0);
+        box.addView(key);
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Send logs to GitHub")
+                .setMessage("Each finished session's logs go to the private repository " + LogUpload.REPO
+                        + ". Paste a fine-grained key that can write only that repository (the one Sunflower Seeds uses works).")
+                .setView(box)
+                .setPositiveButton(on ? "Send now" : "Save", (d, w) -> {
+                    String k = key.getText().toString().trim();
+                    if (!k.isEmpty()) LogUpload.setKey(this, k);
+                    refresh();
+                    LogUpload.send(this, true, this::say);
+                })
+                .setNegativeButton("Cancel", null);
+        if (on) b.setNeutralButton("Turn off", (d, w) -> { LogUpload.setKey(this, ""); refresh(); });
+        b.setOnDismissListener(d -> hideSystemBars());
+        b.show();
+    }
+
     private void removeDriver() {
-        String current = driverIds.get(driver[0]);
-        if (DriverManager.SYSTEM.equals(current)) { say("The system driver can't be removed."); return; }
+        String current = driver;
         DriverManager.delete(this, current);
         try { DriverManager.select(this, DriverManager.SYSTEM); } catch (Exception ignored) { }
         loadDrivers();
         say("Removed " + current + ".");
+        refresh();
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -406,7 +563,7 @@ public final class LauncherActivity extends Activity {
         setBusy(true);
         isoProgress = "Copying 0%";
         say("Copying the disc into the app. Keep the screen on.");
-        render();
+        refresh();
         new Thread(() -> {
             String result;
             try {
@@ -414,7 +571,7 @@ public final class LauncherActivity extends Activity {
                     isoProgress = total > 0
                             ? String.format(Locale.ROOT, "Copying %d%%", copied * 100 / total)
                             : String.format(Locale.ROOT, "Copying %.1f GB", copied / 1e9);
-                    render();
+                    refresh();
                 }));
                 result = "Disc ready: " + iso.getName() + ".";
             } catch (Exception e) {
@@ -424,9 +581,8 @@ public final class LauncherActivity extends Activity {
             runOnUiThread(() -> {
                 isoProgress = null;
                 setBusy(false);
-                selected = 0;
                 say(done);
-                render();
+                refresh();
             });
         }, "tt-iso-import").start();
     }
@@ -449,7 +605,7 @@ public final class LauncherActivity extends Activity {
                 setBusy(false);
                 loadDrivers();
                 say(done);
-                render();
+                refresh();
             });
         }, "tt-driver-import").start();
     }
@@ -485,7 +641,6 @@ public final class LauncherActivity extends Activity {
         android.os.Process.killProcess(android.os.Process.myPid());
     }
 
-    /** A new build may translate shaders differently; drop cached translations once per install. */
     /** Bump only when a build changes how shaders are translated; any other update keeps the
      *  compiled shader cache, so menus don't stutter again after every new build. */
     private static final String SHADER_CACHE_VERSION = "tt-36";
@@ -500,7 +655,14 @@ public final class LauncherActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    private void say(String text) { if (message != null) message.setText(text); }
+    /** A line at the bottom of the screen; it goes away by itself unless something is running. */
+    private void say(String text) {
+        if (isDestroyed()) return;
+        message.setText(text);
+        message.setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideMessage);
+        if (!busy) handler.postDelayed(hideMessage, MESSAGE_MS);
+    }
 
     // ------------------------------------------------------------------ second screen
 
@@ -523,21 +685,22 @@ public final class LauncherActivity extends Activity {
 
         @Override protected void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
-            LinearLayout box = new LinearLayout(getContext());
+            Context c = getContext();
+            LinearLayout box = new LinearLayout(c);
             box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER_VERTICAL);
-            box.setPadding(dp(28), dp(20), dp(28), dp(20));
-            box.setBackgroundColor(BLACK);
-            TextView title = text(30, WHITE);
-            title.setText("Rockstar Table Tennis");
-            box.addView(title);
-            TextView sub = text(16, DIM);
-            sub.setText("Rockstar Games · 2006");
-            box.addView(sub);
-            info = text(16, GREY);
-            info.setPadding(0, dp(18), 0, 0);
-            info.setLineSpacing(0, 1.3f);
-            box.addView(info);
+            box.setBackgroundColor(Board.BG);
+            TextView title = Board.label(c, "Table Tennis", 20, Board.ON_STRIP);
+            title.setBackgroundColor(Board.STRIP);
+            title.setPadding(Board.dp(c, 16), Board.dp(c, 12), Board.dp(c, 16), Board.dp(c, 12));
+            box.addView(title, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1f);
+            int m = Board.dp(c, 24);
+            lp.setMargins(m, m, m, m);
+            box.addView(Board.image(c, R.drawable.sb_logo), lp);
+            info = Board.text(c, "", 16, Board.LABEL, 400);
+            info.setGravity(Gravity.CENTER);
+            info.setPadding(m, 0, m, m);
+            box.addView(info, new LinearLayout.LayoutParams(-1, -2));
             setContentView(box);
             update();
         }
@@ -545,50 +708,47 @@ public final class LauncherActivity extends Activity {
         void update() {
             if (info == null) return;
             File iso = GameFiles.findIso(LauncherActivity.this);
-            String disc = isoProgress != null ? isoProgress
-                    : iso == null ? "No disc yet" : String.format(Locale.ROOT, "Disc ready · %.2f GB", iso.length() / 1e9);
-            info.setText(disc + "\nDriver: " + driverLabel(driverIds.get(driver[0]))
-                    + "\nResolution: " + Settings.RESOLUTION_LABELS[resolution[0]].replaceAll(" \\(.*", ""));
+            info.setText((isoProgress != null ? isoProgress : iso == null ? "No disc yet" : "Disc ready")
+                    + "  ·  " + driverLabel(driver) + "  ·  " + RESOLUTIONS[settings.resolution]);
         }
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private TextView text(int sp, int color) {
-        TextView t = new TextView(this);
-        t.setTypeface(font);
-        t.setTextSize(sp);
-        t.setTextColor(color);
-        t.setIncludeFontPadding(false);
-        return t;
+    private void show(View page) {
+        pages.removeAllViews();
+        int side = Math.max(dp(GUTTER_DP), (getResources().getDisplayMetrics().widthPixels - dp(PAGE_DP)) / 2);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        lp.setMargins(side, 0, side, 0);
+        pages.addView(page, lp);
     }
 
-    private TextView helpLabel(String s) {
-        TextView t = text(14, GREY);
-        t.setText(s);
-        t.setPadding(dp(4), 0, dp(14), 0);
-        return t;
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
     }
 
-    private TextView glyph(String s, boolean round) {
-        TextView t = text(11, BLACK);
-        t.setText(s);
-        t.setGravity(Gravity.CENTER);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(ICON);
-        if (round) bg.setShape(GradientDrawable.OVAL); else bg.setCornerRadius(dp(3));
-        t.setBackground(bg);
-        t.setMinWidth(dp(20));
-        t.setMinHeight(dp(20));
-        t.setPadding(dp(4), 0, dp(4), 0);
-        return t;
+    private ScrollView scroll(View content) {
+        ScrollView s = new ScrollView(this);
+        s.setVerticalScrollBarEnabled(false);
+        s.setFocusable(false);
+        s.setClipToPadding(false);
+        s.setPadding(0, dp(16), 0, dp(16));
+        s.addView(content, new FrameLayout.LayoutParams(-1, -2));
+        return s;
     }
 
-    private FrameLayout.LayoutParams frame(int gravity, int l, int t, int r, int b) {
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, gravity);
-        lp.setMargins(l, t, r, b);
-        return lp;
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private void add(LinearLayout parent, View v, int topDp) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(topDp);
+        parent.addView(v, lp);
     }
 
     private void hideSystemBars() {
@@ -600,5 +760,5 @@ public final class LauncherActivity extends Activity {
         }
     }
 
-    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+    private int dp(int v) { return Board.dp(this, v); }
 }
