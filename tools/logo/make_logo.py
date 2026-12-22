@@ -121,7 +121,6 @@ for dpi, s in {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 19
 FAINT = 0.4  # brightness of the faint start-screen / loading-screen logo
 # Start screen: the round logo, faint, drawn at its own pixel size behind the menu. Its paddles
 # are on a 6-px dot pitch, the same as the loading screen's copy (tabletennis_app.h).
-round_logo(round(6 * COLS / BADGE_FILL), FAINT).save(f'{REPO}/stage2/app/res/drawable-nodpi/menu_logo.png')
 open(f'{OUT}/grid.txt', 'w').write('\n'.join(grid) + '\n')
 hi.save(f'{OUT}/master.png')
 print('\n'.join(grid))

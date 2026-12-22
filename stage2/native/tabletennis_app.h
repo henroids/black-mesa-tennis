@@ -49,7 +49,7 @@ void TtStartProfiler();  // tt_profiler.cpp
 void TtSetGuestTranslator(const uint8_t* (*translate)(uint32_t));
 inline rex::memory::Memory* g_tt_memory = nullptr;
 
-// Black Mesa Tennis logo, the same round badge as the start screen's menu_logo.png and the
+// Black Mesa Tennis logo, the same round badge as the
 // README icon (tools/logo/make_logo.py): dot-grid paddles (grey and red, white handles) on a
 // 6-pixel dot pitch, moved down 10/384 of the badge, inside a 3-row dotted border whose dots
 // are the handles' white, 10% darker. One character per paddle dot, 7 colours (see colour);
