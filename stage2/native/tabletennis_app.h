@@ -4,7 +4,9 @@
 
 #include <rex/cvar.h>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
+#include <string>
 #include <string_view>
 #include <rex/filesystem.h>
 #include "offline_menu_device.h"
@@ -141,6 +143,71 @@ inline void TtDrawLoadingLogo(ImDrawList* draw, ImVec2 centre) {
   }
 }
 
+// The FPS counter, in the start screen's Scoreboard look (Board.java): a purple "FPS" tab and the
+// frame rate in dot-matrix digits, mint from 55, amber from 30, red below. Sizes are pixels of a
+// 1080-line screen, scaled to the screen's height, so it stays just above the player's score.
+// The label is Silkscreen and the digits are VT323 (both SIL OFL), kept here as bitmaps and drawn
+// as plain rectangles, so they're sharp and need no font.
+inline void TtDrawFpsCounter(ImDrawList* draw, ImVec2 origin, float screen_height, int fps) {
+  static const uint32_t kDigits[10][7] = {  // bit 0 = left; each row is 4 pixels high
+      {0x00F80, 0x07060, 0x0F078, 0x0F078, 0x0F078, 0x07060, 0x00F80},
+      {0x00F00, 0x00FE0, 0x00F00, 0x00F00, 0x00F00, 0x00F00, 0x07FF0},
+      {0x07FE0, 0x0F038, 0x0F000, 0x03C00, 0x00F00, 0x001E0, 0x0FFF8},
+      {0x07FE0, 0x0F078, 0x0F000, 0x07F00, 0x1F000, 0x0F078, 0x07FE0},
+      {0x07E00, 0x079C0, 0x07860, 0x07838, 0x1FFFC, 0x0F800, 0x07800},
+      {0x0FFF8, 0x00078, 0x03F78, 0x0F0F8, 0x1E000, 0x0F038, 0x03FE0},
+      {0x07F00, 0x000F0, 0x00078, 0x07F78, 0x1E0FC, 0x1E0F0, 0x03F00},
+      {0x0FFF8, 0x0F000, 0x07800, 0x03E00, 0x00F00, 0x00780, 0x001E0},
+      {0x03FC0, 0x0F078, 0x0F078, 0x03FC0, 0x0F078, 0x0F078, 0x03FC0},
+      {0x007E0, 0x07878, 0x1F878, 0x1E7F0, 0x1E000, 0x07800, 0x007F0},
+  };
+  static const char* const kLabel[5] = {  // each dot is 3 pixels
+      "###...###....###.",
+      "#.....#..#..#....",
+      "###...###....##..",
+      "#.....#........#.",
+      "#.....#.....###..",
+  };
+  constexpr int kLeft = 40, kTop = 26, kHeight = 58, kBorder = 4;
+  constexpr int kTab = 91, kSide = 20, kDigitWidth = 19;
+  const float unit = screen_height / 1080.0f;
+  auto rect = [&](int x0, int y0, int x1, int y1, ImU32 colour) {
+    draw->AddRectFilled(ImVec2(origin.x + (kLeft + x0) * unit, origin.y + (kTop + y0) * unit),
+                        ImVec2(origin.x + (kLeft + x1) * unit, origin.y + (kTop + y1) * unit),
+                        colour);
+  };
+  const std::string number = std::to_string(fps);
+  const int digits_x = kBorder + kTab + kSide;
+  const int width = digits_x + int(number.size()) * kDigitWidth + kSide + kBorder - 1;
+  rect(0, 0, width, kHeight, IM_COL32(46, 53, 36, 255));
+  rect(kBorder, kBorder, width - kBorder, kHeight - kBorder, IM_COL32(11, 15, 9, 255));
+  rect(kBorder, kBorder, kBorder + kTab, kHeight - kBorder, IM_COL32(90, 89, 166, 255));
+  for (int row = 0; row < 5; ++row) {
+    for (int dot = 0; kLabel[row][dot]; ++dot) {
+      if (kLabel[row][dot] != '#') continue;
+      const int x = kBorder + kSide + dot * 3, y = 22 + row * 3;
+      rect(x, y, x + 3, y + 3, IM_COL32(244, 242, 255, 255));
+    }
+  }
+  const ImU32 colour = fps >= 55   ? IM_COL32(191, 242, 204, 255)
+                       : fps >= 30 ? IM_COL32(233, 169, 63, 255)
+                                   : IM_COL32(224, 58, 40, 255);
+  for (size_t i = 0; i < number.size(); ++i) {
+    const auto& digit = kDigits[number[i] - '0'];
+    for (int row = 0; row < 7; ++row) {
+      const int y = 15 + row * 4;
+      for (int x = 0; x < kDigitWidth; ++x) {
+        if (!(digit[row] >> x & 1)) continue;
+        int end = x;
+        while (end < kDigitWidth && (digit[row] >> end & 1)) ++end;
+        rect(digits_x + int(i) * kDigitWidth + x, y, digits_x + int(i) * kDigitWidth + end, y + 4,
+             colour);
+        x = end;
+      }
+    }
+  }
+}
+
 class FpsOverlayDialog : public rex::ui::ImGuiDialog {
  public:
   explicit FpsOverlayDialog(rex::ui::ImGuiDrawer* drawer, ImFont* loading_font,
@@ -223,48 +290,20 @@ class FpsOverlayDialog : public rex::ui::ImGuiDialog {
       REXLOG_INFO("PERF TICK: Current FPS: {:.1f} ({:.2f} ms)", io.Framerate, (io.Framerate > 0.0f ? 1000.0f / io.Framerate : 0.0f));
     }
 
-    if (!visible_) {
+    // Not over the loading screen. A red 0 is kept on purpose: it shows the game has stopped
+    // drawing (v107's black screen).
+    if (!visible_ || tabletennis::intro::ShowTransition()) {
       return;
     }
 
-    // Position overlay at top-left with slight offset
-    ImGui::SetNextWindowPos(ImVec2(16.0f, 16.0f), ImGuiCond_Always);
-    ImGui::SetNextWindowBgAlpha(0.65f);
-
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration |
-                             ImGuiWindowFlags_AlwaysAutoResize |
-                             ImGuiWindowFlags_NoSavedSettings |
-                             ImGuiWindowFlags_NoFocusOnAppearing |
-                             ImGuiWindowFlags_NoNav |
-                             ImGuiWindowFlags_NoInputs;
-
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 6.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 6.0f));
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.06f, 0.08f, 0.12f, 0.85f));
-    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.18f, 0.42f, 0.70f, 0.60f));
-
-    if (ImGui::Begin("##FpsOverlay", nullptr, flags)) {
-      float fps = g_tt_game_fps.load();
-      float ms = (fps > 0.0f) ? (1000.0f / fps) : 0.0f;
-
-      ImVec4 color = (fps >= 115.0f) ? ImVec4(0.0f, 0.9f, 1.0f, 1.0f) :   // Cyan for 120Hz/144Hz/240Hz
-                     (fps >= 55.0f)  ? ImVec4(0.2f, 1.0f, 0.4f, 1.0f) :   // Green for 60Hz
-                     (fps >= 30.0f)  ? ImVec4(1.0f, 0.85f, 0.2f, 1.0f) :  // Yellow
-                                       ImVec4(1.0f, 0.3f, 0.3f, 1.0f);    // Red
-
-      ImGui::TextColored(color, "FPS: %.1f", fps);
-      ImGui::SameLine();
-      ImGui::TextDisabled("(%.2f ms)", ms);
-    }
-    ImGui::End();
-
-    ImGui::PopStyleColor(2);
-    ImGui::PopStyleVar(2);
+    const int fps = std::max(0, int(std::lround(g_tt_game_fps.load())));
+    const auto* viewport = ImGui::GetMainViewport();
+    TtDrawFpsCounter(ImGui::GetForegroundDrawList(), viewport->Pos, viewport->Size.y, fps);
   }
 
  private:
   ImFont* loading_font_ = nullptr;
-  ImFont* loading_sub_font_ = nullptr;  // set only when the GamePocket font is available
+  ImFont* loading_sub_font_ = nullptr;  // set only when the start-screen font is available
   bool visible_ = false;
 };
 
@@ -453,8 +492,8 @@ class TabletennisApp : public rex::ReXApp {
     if (atlas->Fonts.empty()) atlas->AddFontDefault();
 #if defined(__ANDROID__)
     // The app copies the start screen's Silkscreen pixel font out of the APK and passes its
-    // path in TT_UI_FONT. The font is 10.24 of its own pixels high, so 40.96 px and 20.48 px
-    // give exactly 4 and 2 screen pixels per font pixel; no oversampling keeps the edges hard.
+    // path in TT_UI_FONT. The font is 10.24 of its own pixels high, so 30.72 px and 20.48 px
+    // give exactly 3 and 2 whole pixels per font pixel; no oversampling keeps the edges hard.
     if (const char* ui_font = std::getenv("TT_UI_FONT");
         ui_font && std::filesystem::exists(ui_font)) {
       ImFontConfig pixel;
@@ -462,7 +501,7 @@ class TabletennisApp : public rex::ReXApp {
       pixel.OversampleV = 1;
       pixel.PixelSnapH = true;
       static const ImWchar pixel_ranges[] = {0x20, 0x7E, 0};
-      loading_font_ = atlas->AddFontFromFileTTF(ui_font, 40.96f, &pixel, pixel_ranges);
+      loading_font_ = atlas->AddFontFromFileTTF(ui_font, 30.72f, &pixel, pixel_ranges);
       loading_sub_font_ = atlas->AddFontFromFileTTF(ui_font, 20.48f, &pixel, pixel_ranges);
       if (loading_font_ && loading_sub_font_) {
         REXLOG_INFO("Tabletennis: loading screen uses the start-screen font {}", ui_font);

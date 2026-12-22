@@ -21,8 +21,8 @@ test showed, and where things stand now. Last updated 2026-11-13 (build **v108**
     own disc image.
   - Don't ask the owner to upload the APK or generated code. He shares **logs only**
     (an in-app "Export logs" zip).
-- **Owner preferences:** keep the in-game FPS overlay exactly as it is (an attempted restyle
-  was rejected). The owner isn't a programmer: give him one command to run and a short,
+- **Owner preferences:** the in-game FPS counter's design was approved by the owner from
+  mock-ups (v110); don't restyle it without showing him first. The owner isn't a programmer: give him one command to run and a short,
   concrete test plan (which settings, how long to play, what to report).
 
 ## 2. Repositories and references
@@ -78,7 +78,7 @@ stage2/
     patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F11 + counters D1–D3 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
-    tabletennis_app.h          app setup, FPS overlay (leave as is), UI repaint cap
+    tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
     tt_profiler.cpp            sampling profiler + per-frame stats report (profile.txt)
     android_gpu_driver.cpp     custom driver loading (adrenotools)
   app/java/org/tabletennis/recomp/
@@ -213,6 +213,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v108** | Launcher: **Frame rate** (60/40/30/Uncapped) and **Shaders** (Async/Wait) rows removed (owner): always `--framerate=60` (60 Hz screen mode where available) and `--async_shader_compilation=false`. Hidden passes kept under its name (owner: a 'shortcuts' label would invite turning it off). | — |
 | v108 on the Duo | 18-minute session, system driver, 720p, AA Off: 53.7 FPS average incl. menus, ~52 in matches (the earlier 46.6 was one 1.5-minute match); 51% of the time ~60, 44% ~45, 5% ~30; 10 stalls ≥ 80 ms; pipeline cache 3,294 KB, 0 slow creations; GPU-command thread 86% of a core (near its limit there); CPU 61–65 °C, app CPU ~200%. | README Duo row: ~50–53 FPS. |
 | **v109** (branch `menu`) | Start screen rebuilt after Sunflower Seeds (owner). **Send logs to GitHub** (`LogUpload.java`, Settings › Logs, off without a key): each finished session goes to `henroids/sunflower-seeds-logs` (private) as `table-tennis/<model>-<time>.zip`, without `hotcode.txt` (game code). `versionCode` stays 1 so going back to older builds keeps working. | Not tested on a device yet |
+| **v110** (branch `menu`) | FPS counter in the start screen's look (owner's choice from mock-ups): purple FPS tab, whole number in dot-matrix digits, mint ≥ 55, amber 30–54, red below, no ms. Drawn as rectangles from bitmaps in `tabletennis_app.h`, sized as 1/1080ths of the screen height because ImGui units are ~2.25 px on the Thor. Loading title 40.96 → 30.72, as v109's Silkscreen ran ~50% wider than the old font. | Drawing code compiled and rendered on its own; not tested on a device yet |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
