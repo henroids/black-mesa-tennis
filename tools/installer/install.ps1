@@ -1,8 +1,8 @@
 # black-mesa-tennis installer for Windows 10/11.
 #
-# Builds TableTennis.apk from YOUR OWN retail Xbox 360 ISO of "Rockstar Games presents
+# Builds the app and a game pack from YOUR OWN retail Xbox 360 ISO of "Rockstar Games presents
 # Table Tennis". Nothing from the game is downloaded or included: the ISO you pick is read on
-# this computer, and the APK it produces is for your own device only (don't share it; it
+# this computer, and the game pack it produces is for your own device only (don't share it; it
 # contains data from your copy of the game).
 #
 # Look: same theme as the in-app start screen (black, GamePocket pixel font, inverted white
@@ -281,10 +281,10 @@ $timer.Add_Tick({
         Say ("Stopped at: " + $script:failed + ". Logs: ~/tt-android/tt-stage1-logs.zip or tt-stage2-logs.zip (no game files).")
       } elseif (Test-Path $ApkPath) {
         $script:buildState = 'Done'
-        Say 'Done. TableTennis.apk is in Downloads. Install it, then pick your ISO under Game disc on the device.'
+        Say 'Done. TableTennis.apk and TableTennis-game.zip are in Downloads. Install the APK, then pick your ISO and the game pack in it.'
       } else {
         $script:buildState = 'Done'
-        Say 'Done. The APK is in Ubuntu at ~/tt-android/TableTennis.apk'
+        Say 'Done. TableTennis.apk and TableTennis-game.zip are in Ubuntu in ~/tt-android'
       }
     }
   }
