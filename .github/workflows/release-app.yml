@@ -32,6 +32,8 @@ jobs:
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
       TT_WORK: /home/runner/tt-android
+      # Where Gradle looks for the signing key; GitHub's machines would otherwise send it elsewhere.
+      ANDROID_USER_HOME: /home/runner/.android
       JOBS: 4
     steps:
       - uses: actions/checkout@v4
