@@ -440,6 +440,8 @@ went from ~45 to ~35 FPS).
   Wait). The game is now always capped at 60.
 - **v104** adds a log line for any shader build, pipeline creation or controller rumble call
   that takes 15 ms or more, to find the first-serve stutter.
+- **v115 (on test, branch `speed`):** a fix from Henry's Fight Night port, Fisticuffs. The SDK
+  uploaded nearly everything again every frame; now it does so only after something changed.
 
 ---
 

@@ -2,7 +2,7 @@
 
 This is a briefing for an AI assistant (or developer) picking up this project. It covers
 the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-23 (build **v114**).
+test showed, and where things stand now. Last updated 2026-12-24 (build **v114**; v115 on test in branch `speed`).
 
 ---
 
@@ -75,7 +75,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19 + diagnostics D1–D5 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19, F21 + diagnostics D1–D5 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -218,6 +218,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v112** | Logs sent from the app go to their own private repository, `henroids/black-mesa-tennis-logs`, folder `logs/` (owner: this is a different project from Sunflower Seeds). The owner creates that repository and the key. | Works: first Duo logs arrived 2026-12-23 |
 | **v113** | **F20**: v112's Duo log (owner: moving the player is fine, but on the serve no adjusting left at all, right only with a lag and only once) shows Android's own values for the left stick stop at −0.75…−0.79 to the left but 0.92…0.95 to the right, and the game gets exactly that; no stalls or missed reads at the serves (~50–53 FPS). Guess: the serve needs nearly full travel. F20 counts 72% of the travel as full on Retroid's built-in controller only (vendor 2022, product 3001), direction kept. | Maths checked on its own; waiting for the owner's serve test. If it isn't fixed, look at the game's serve code (threshold / step logic) and compare with the Thor |
 | **v114** | **The Duo serve problem was the device's stick calibration, not the port.** Owner recalibrated the sticks on the Duo; the next log shows the left stick at −1.00…1.00 (was −0.79…0.95) and he says it works. F20, D6 and `StickMonitor.java` removed (owner doesn't want extra sensitivity in rallies); the input code is back to what it was in v110. An old `controller.txt` may stay in the Duo's logs folder; ignore it. | If someone reports weak or one-sided aiming or serving: calibrate the sticks first |
+| **v115** (branch `speed`) | **F21**, from Fisticuffs build 50: the SDK forgot after every frame which guest memory the GPU buffer already holds (`clear_memory_page_state`, on by default), so nearly everything drawn was uploaded again (Duo, 2026-12-23: 369 uploads / 6.6 MB per frame; v95 had found 5.3 of 6.7 MB unchanged). Now it forgets only after physical memory was allocated, freed or reprotected, and compares 32 pages per frame as a safeguard: one missed write logs `tt-watch: a write to ... was missed` and brings the old way back for the session. `--clear_memory_page_state=true` = old behaviour. | Before (Duo, system driver, 720p, AA Off): ~51–56 FPS, `GPU Commands` 83–87% of a core. Waiting for logs: `tt-watch` lines, uploads per frame, FPS, then the Thor. Watch for black/missing/outdated objects and sound crackle (seen in one Fisticuffs fight on the Duo, cause unknown). Merge into `main` only if faster and clean on both |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
