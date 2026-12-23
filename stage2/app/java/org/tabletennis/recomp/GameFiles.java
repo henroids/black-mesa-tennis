@@ -76,21 +76,16 @@ final class GameFiles {
         new File(baseDir(c), "xdg").mkdirs();
     }
 
-    /** Copies the patched offline-menu flash.rpf out of the APK when it is missing or changed. */
-    static void installFlashOverride(Context c) throws IOException {
+    /** Copies the offline menu (flash.rpf) out of the game pack when it is missing or changed. */
+    static void installMenu(Context c) throws IOException {
+        File from = GamePack.menu(c);
         File target = new File(baseDir(c), "assets/resource/flash/flash.rpf");
-        long assetLength;
-        try (AssetFileDescriptor afd = c.getAssets().openFd("flash.rpf")) {
-            assetLength = afd.getLength();
-        } catch (IOException compressed) {
-            assetLength = -1;  // stored compressed; fall back to always copying when absent
-        }
-        if (target.isFile() && (assetLength < 0 || target.length() == assetLength)) return;
+        if (target.isFile() && target.length() == from.length()
+                && target.lastModified() >= from.lastModified()) return;
         File parent = target.getParentFile();
         if (parent != null) parent.mkdirs();
         File tmp = new File(target.getPath() + ".tmp");
-        try (InputStream in = c.getAssets().open("flash.rpf");
-             OutputStream out = new FileOutputStream(tmp)) {
+        try (InputStream in = new FileInputStream(from); OutputStream out = new FileOutputStream(tmp)) {
             copy(in, out, -1, null);
         }
         if (!tmp.renameTo(target)) throw new IOException("Could not install flash.rpf");

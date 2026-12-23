@@ -11,7 +11,7 @@ import java.util.List;
 
 import org.libsdl.app.SDLActivity;
 
-/** SDL activity that hosts the recompiled game (libmain.so). */
+/** SDL activity that hosts the recompiled game (libmain.so, from the game pack). */
 public final class GameActivity extends SDLActivity {
     private static final String TAG = "TableTennis";
 
@@ -44,7 +44,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         // Everything the native side reads from the environment must be set before
-        // SDLActivity.onCreate loads libmain.so.
+        // SDLActivity.onCreate loads the libraries.
         Settings settings = Settings.load(this);
         File base = GameFiles.baseDir(this);
         setEnv("XDG_DATA_HOME", new File(base, "xdg").getAbsolutePath());
@@ -63,7 +63,8 @@ public final class GameActivity extends SDLActivity {
         }
         // Record this session's settings (plain words + environment) so exported logs say
         // exactly what each run used.
-        String described = settings.describe(DriverManager.selected(this));
+        String described = settings.describe(DriverManager.selected(this))
+                + " | App: build " + org.libsdl.app.BuildConfig.BUILD + ", game pack " + GamePack.build(this);
         Log.i(TAG, "Session settings: " + described);
         setEnv("TT_SETTINGS", described);
         File sessionLog = new File(GameFiles.logsDir(this), "sessions.txt");
@@ -329,9 +330,17 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected String[] getLibraries() {
-        // SDL3 is linked statically into the runtime, so only the game library is loaded here.
-        return new String[]{"main"};
+        // SDL3 is linked into the runtime library, which also carries its JNI entry points.
+        return new String[]{"c++_shared", "rexruntime"};
     }
+
+    /** The game's own code isn't in the app: it comes from the game pack. */
+    @Override public void loadLibraries() {
+        super.loadLibraries();
+        System.load(getMainSharedObject());
+    }
+
+    @Override protected String getMainSharedObject() { return GamePack.library(this).getAbsolutePath(); }
 
     @Override protected String[] getArguments() {
         File iso = GameFiles.findIso(this);

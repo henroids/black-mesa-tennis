@@ -1,0 +1,99 @@
+# Builds the app WITHOUT the game (menu, engine, GPU plugin) and publishes it as the release
+# v<build>, which the app's updater offers. The game's code is never here: it is in the game pack
+# that everyone builds from their own disc.
+#
+# Signed with the secret TT_SIGNING_KEY_B64 (tools/copy_signing_key.sh). Without it the app is
+# only compiled, as a check, and nothing is published.
+name: Release app
+
+on:
+  push:
+    branches: [main, updates]
+    paths:
+      - stage2/app/build.gradle
+      - .github/workflows/release-app.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-app
+  cancel-in-progress: false
+
+jobs:
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_MAXSIZE: 2G
+      CCACHE_SLOPPINESS: pch_defines,time_macros
+      CMAKE_C_COMPILER_LAUNCHER: ccache
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      TT_WORK: /home/runner/tt-android
+      JOBS: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - name: Make room and install tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build rsync ccache unzip zip curl
+          df -h /
+      - uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-${{ github.run_id }}
+          restore-keys: ccache-
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.TT_SIGNING_KEY_B64 }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::warning::No TT_SIGNING_KEY_B64 secret: compiling only, no release"
+            exit 0
+          fi
+          mkdir -p ~/.android
+          printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > ~/.android/debug.keystore
+          keytool -list -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey > /dev/null \
+            || { echo "::error::The secret isn't the signing key"; exit 1; }
+          echo "TT_SIGNED=1" >> "$GITHUB_ENV"
+      - name: Get the tools and sources
+        run: bash stage1/tt_android_stage1.sh --app-only
+      - name: Build the app
+        run: |
+          bash stage2/tt_android_stage2.sh --app-only
+          ccache -s
+          unzip -l "$TT_WORK/TableTennis.apk" | grep -E '\.so|files$'
+      - name: Show the end of the logs
+        if: failure()
+        run: |
+          cat "$TT_WORK"/logs2/*errors.txt 2> /dev/null | head -80 || true
+          tail -n 40 "$TT_WORK"/logs/*.log "$TT_WORK"/logs2/*.log || true
+      - name: Publish
+        if: env.TT_SIGNED == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          build="$(sed -n "s/.*versionName '\([0-9]*\)'.*/\1/p" stage2/app/build.gradle)"
+          if gh release view "v$build" > /dev/null 2>&1; then
+            echo "::notice::Build $build is already published"
+            exit 0
+          fi
+          # Signed with the owner's key, or devices refuse the update.
+          key="$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android \
+            -alias androiddebugkey 2> /dev/null | sha256sum | cut -d' ' -f1)"
+          "$TT_WORK/android-sdk/build-tools/35.0.0/apksigner" verify --print-certs "$TT_WORK/TableTennis.apk" | tee certs.txt
+          grep -q "SHA-256 digest: $key" certs.txt || { echo "::error::Not signed with the release key"; exit 1; }
+          cp "$TT_WORK/TableTennis.apk" "TableTennis-$build.apk"
+          # "What's new": the message of the commit "v<build>: ...", without the trailers.
+          commit="$(git log -1 --format=%h --grep="^v$build:")"
+          {
+            git log -1 --format=%B ${commit:-HEAD} | sed '1s/^v[0-9]*: *//' | grep -vE '^(Co-Authored-By|Claude-Session):'
+            echo "<!-- pack-abi: $(sed -n 's/^App complete:.*pack abi \([0-9a-f]*\)$/\1/p' "$TT_WORK/logs2/00-console.log" | tail -1) -->"
+          } > notes.md
+          gh release create "v$build" "TableTennis-$build.apk" --target "$GITHUB_SHA" \
+            --title "Table Tennis build $build (app only, no game)" --notes-file notes.md

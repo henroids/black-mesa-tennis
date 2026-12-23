@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.libsdl.app.BuildConfig;
 import org.libsdl.app.R;  // the app's namespace is org.libsdl.app
 
 /**
@@ -48,6 +49,7 @@ public final class LauncherActivity extends Activity {
     private static final int REQUEST_ISO = 1;
     private static final int REQUEST_DRIVER = 2;
     private static final int REQUEST_LOGS = 3;
+    private static final int REQUEST_PACK = 4;
 
     private static final int PAGE_DP = 900, SIDEBAR_DP = 196, GUTTER_DP = 20;
     private static final long MESSAGE_MS = 9000;
@@ -69,7 +71,10 @@ public final class LauncherActivity extends Activity {
     private PongView board;
     private FrameLayout pages;
     private View home;            // null while Settings shows
-    private TextView clock, message, discLine, play;
+    private TextView clock, message, discLine, play, updateButton;
+    private static boolean updateChecked;       // once each time the app is opened
+    private static Updater.Release update;
+    private String updateProgress;              // while an update is downloaded and installed
     private Board.Cell resolutionCell, aaCell, driverCell, fpsCell;
     private int section = GAME;
     private LinearLayout pane;    // the section's rows; null while Home shows
@@ -125,6 +130,7 @@ public final class LauncherActivity extends Activity {
         if (!busy) { loadDrivers(); refresh(); }
         showTitleCard();
         LogUpload.send(this, false, this::say);
+        if (!updateChecked) { updateChecked = true; checkForUpdate(false); }
     }
 
     @Override protected void onPause() {
@@ -208,6 +214,10 @@ public final class LauncherActivity extends Activity {
         }
         add(page, cells, 14);
 
+        updateButton = Board.button(this, "Update", v -> installUpdate());
+        updateButton.setVisibility(View.GONE);
+        add(page, updateButton, 14);
+
         show(scroll(page));
         home = page;
         refresh();
@@ -216,7 +226,9 @@ public final class LauncherActivity extends Activity {
 
     private void playOrChoose() {
         if (busy) { say("Wait for the copy to finish."); return; }
-        if (GameFiles.findIso(this) == null) pick(REQUEST_ISO); else launch();
+        if (GameFiles.findIso(this) == null) pick(REQUEST_ISO);
+        else if (!GamePack.usable(this)) pick(REQUEST_PACK);
+        else launch();
     }
 
     // ------------------------------------------------------------------ Settings
@@ -324,6 +336,17 @@ public final class LauncherActivity extends Activity {
         settingRow(card, R.drawable.sb_disc, "Game disc", isoProgress != null ? isoProgress
                 : iso == null ? "None yet. Choose your own Table Tennis ISO." : iso.getName() + " · " + size(iso),
                 () -> { if (busy) say("Wait for the copy to finish."); else pick(REQUEST_ISO); });
+        settingRow(card, R.drawable.sb_import, "Game pack", packLine(),
+                () -> { if (busy) say("Wait for the copy to finish."); else pick(REQUEST_PACK); });
+    }
+
+    private String packLine() {
+        switch (GamePack.state(this)) {
+            case MISSING: return "None yet. Choose " + GamePack.FILE_NAME + " from your own build.";
+            case INCOMPATIBLE: return "Build " + GamePack.build(this) + " is too old for this app. Build it again on your PC.";
+            case OLD: return "Build " + GamePack.build(this) + ", works. A newer one can be built on your PC.";
+            default: return "Build " + GamePack.build(this) + ", ready";
+        }
     }
 
     private void graphicsRows(LinearLayout card) {
@@ -363,10 +386,11 @@ public final class LauncherActivity extends Activity {
     }
 
     private void appRows(LinearLayout card) {
-        String version;
-        try { version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
-        catch (android.content.pm.PackageManager.NameNotFoundException e) { version = "?"; }
-        settingRow(card, R.drawable.sb_quit, "Quit", "Close the app · build v" + version, this::quitApp);
+        settingRow(card, R.drawable.sb_import, updateProgress != null || update == null
+                        ? "Check for updates" : "Update to build " + update.build,
+                updateProgress != null ? updateProgress : "This is build " + BuildConfig.BUILD,
+                () -> { if (update == null) checkForUpdate(true); else installUpdate(); });
+        settingRow(card, R.drawable.sb_quit, "Quit", "Close the app", this::quitApp);
     }
 
     /** One row: a bulb icon, the title and its value; pressing it runs the action. */
@@ -401,9 +425,15 @@ public final class LauncherActivity extends Activity {
     private void refresh() {
         if (home != null) {
             File iso = GameFiles.findIso(this);
+            boolean pack = GamePack.usable(this);
             discLine.setText(isoProgress != null ? isoProgress
-                    : iso == null ? "No disc yet. Choose your own Table Tennis ISO." : "Disc ready · " + size(iso));
-            play.setText(isoProgress != null ? "Copying" : iso == null ? "Choose disc" : "Play");
+                    : iso == null ? "No disc yet. Choose your own Table Tennis ISO."
+                    : pack ? "Disc ready · " + size(iso) : "Game pack: " + packLine());
+            play.setText(isoProgress != null ? "Copying" : iso == null ? "Choose disc" : pack ? "Play" : "Choose pack");
+            updateButton.setVisibility(update != null ? View.VISIBLE : View.GONE);
+            if (update != null) {
+                updateButton.setText(updateProgress != null ? updateProgress : "Update to build " + update.build);
+            }
             resolutionCell.set(RESOLUTIONS[settings.resolution].toUpperCase(Locale.ROOT));
             aaCell.set(AA[settings.aa].toUpperCase(Locale.ROOT));
             driverCell.set(shortDriver(driver));
@@ -488,7 +518,7 @@ public final class LauncherActivity extends Activity {
     private void launch() {
         try {
             GameFiles.prepareFolders(this);
-            GameFiles.installFlashOverride(this);
+            GameFiles.installMenu(this);
         } catch (Exception e) {
             say("Couldn't prepare game files: " + e.getMessage());
             return;
@@ -551,6 +581,7 @@ public final class LauncherActivity extends Activity {
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         if (requestCode == REQUEST_ISO) importIso(uri);
+        else if (requestCode == REQUEST_PACK) importPack(uri);
         else if (requestCode == REQUEST_DRIVER) importDriver(uri);
         else if (requestCode == REQUEST_LOGS) {
             say("Saving logs…");
@@ -587,6 +618,95 @@ public final class LauncherActivity extends Activity {
                 refresh();
             });
         }, "tt-iso-import").start();
+    }
+
+    private void importPack(Uri uri) {
+        setBusy(true);
+        say("Adding the game pack…");
+        new Thread(() -> {
+            String result;
+            try {
+                GamePack.install(this, uri);
+                result = "Game pack ready: build " + GamePack.build(this) + ".";
+            } catch (Exception e) {
+                result = "Game pack not added: " + e.getMessage();
+            }
+            final String done = result;
+            runOnUiThread(() -> {
+                setBusy(false);
+                say(done);
+                refresh();
+            });
+        }, "tt-pack-import").start();
+    }
+
+    /** asked: the player pressed the button, so say what came of it either way. */
+    private void checkForUpdate(boolean asked) {
+        if (asked) say("Checking for updates…");
+        new Thread(() -> {
+            Updater.Release found = null;
+            String result = "";
+            try {
+                found = Updater.check(BuildConfig.BUILD);
+                if (found == null) result = "This is the newest build.";
+            } catch (Exception e) {
+                result = "Couldn't check for updates: " + e.getMessage();
+            }
+            final Updater.Release release = found;
+            final String done = result;
+            runOnUiThread(() -> {
+                update = release;
+                if (asked && !done.isEmpty()) say(done);
+                if (!isDestroyed() && !busy) refresh();
+            });
+        }, "tt-update-check").start();
+    }
+
+    private void installUpdate() {
+        final Updater.Release release = update;
+        if (release == null || busy) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            say("Allow Table Tennis to install apps, come back and press Update again.");
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        boolean needsPack = !release.packAbi.isEmpty() && !release.packAbi.equals(GamePack.abi(this));
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Update to build " + release.build)
+                .setMessage((needsPack ? "This one needs a new game pack: build it on your PC first.\n\n" : "")
+                        + (release.notes.isEmpty() ? "" : release.notes + "\n\n")
+                        + "Android closes the app to install it. Your disc, saves and settings stay.")
+                .setPositiveButton("Update", (d, w) -> startUpdate(release))
+                .setNegativeButton("Later", null);
+        b.setOnDismissListener(d -> hideSystemBars());
+        b.show();
+    }
+
+    private void startUpdate(Updater.Release release) {
+        setBusy(true);
+        updateProgress = "Downloading 0%";
+        refresh();
+        new Thread(() -> {
+            try {
+                File apk = Updater.download(this, release, percent -> runOnUiThread(() -> {
+                    updateProgress = percent < 100 ? "Downloading " + percent + "%" : "Installing";
+                    refresh();
+                }));
+                Updater.install(this, apk, this::updateEnded);
+            } catch (Exception e) {
+                updateEnded("Update failed: " + e.getMessage());
+            }
+        }, "tt-update").start();
+    }
+
+    private void updateEnded(String result) {
+        runOnUiThread(() -> {
+            updateProgress = null;
+            setBusy(false);
+            say(result);
+            refresh();
+        });
     }
 
     private void importDriver(Uri uri) {

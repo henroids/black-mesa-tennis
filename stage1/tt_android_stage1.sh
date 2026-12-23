@@ -4,20 +4,22 @@
 #
 #   bash tt_android_stage1.sh /mnt/c/path/to/TableTennis.iso
 #
+# With --app-only instead of an ISO it only gets the tools and sources that the app without the
+# game needs (GitHub builds that one: .github/workflows/release-app.yml).
+#
 # Safe to re-run: finished steps are skipped. Everything lives in ~/tt-android.
 # Your ISO is only read, never copied or modified. At the end, send Claude the
 # file ~/tt-android/tt-stage1-logs.zip (logs only, no game data).
 set -uo pipefail
 
 ISO="${1:-}"
+APP_ONLY=""; [ "$ISO" = --app-only ] && APP_ONLY=1
 WORK="${TT_WORK:-$HOME/tt-android}"
 JOBS="${JOBS:-$(( $(nproc) > 2 ? $(nproc) - 1 : 1 ))}"
 LOGS="$WORK/logs"
 
 PC_REPO=https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC
 PC_COMMIT=ee18b25eae16ed321aa9cd9e7a2eef7594fc825a
-MCLA_REPO=https://github.com/gabrielbskk/mcla-recomp-android-g
-MCLA_COMMIT=90d2f8fe53b1d5492f61249cf1c6060f5b57cfca
 ADRENO_REPO=https://github.com/bylaws/libadrenotools
 ADRENO_COMMIT=8fae8ce254dfc1344527e05301e43f37dea2df80
 SDK_REPO=https://github.com/rexglue/rexglue-sdk
@@ -30,6 +32,7 @@ ANDROID_PLATFORM_VER=35
 BUILD_TOOLS_VER=35.0.0
 
 KIT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+MCLA="$KIT_DIR/../third_party/mcla"
 export ANDROID_HOME="$WORK/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VER"
@@ -50,7 +53,7 @@ package_logs() {
     echo "date: $(date -Is)"; uname -a; lsb_release -ds 2>/dev/null
     echo "cpus: $(nproc)"; free -h; df -h "$WORK"
     for t in clang clang++ cmake ninja python3 java git; do printf '%s: ' "$t"; "$t" --version 2>&1 | head -1; done
-    for r in pc mcla rexglue-sdk; do [ -d "$WORK/$r/.git" ] && echo "$r @ $(git -C "$WORK/$r" rev-parse HEAD)"; done
+    for r in pc rexglue-sdk; do [ -d "$WORK/$r/.git" ] && echo "$r @ $(git -C "$WORK/$r" rev-parse HEAD)"; done
     ls -la "$WORK/out/android-arm64-release/"*.so 2>/dev/null
   } > "$LOGS/99-environment.txt" 2>&1
   rm -f "$WORK/tt-stage1-logs.zip"
@@ -63,9 +66,9 @@ step "1/9 Checking environment"
 [ "$(uname -m)" = x86_64 ] || fail "This must run on x86_64 Linux (WSL2 Ubuntu)."
 grep -qi microsoft /proc/version || echo "  (note: not WSL - fine if this is native Ubuntu)"
 [ -n "$ISO" ] || fail "Usage: bash $0 /mnt/c/path/to/TableTennis.iso"
-[ -f "$ISO" ] || fail "ISO not found: $ISO"
+[ -n "$APP_ONLY" ] || [ -f "$ISO" ] || fail "ISO not found: $ISO"
 free_gb=$(df -BG --output=avail "$WORK" | tail -1 | tr -dc 0-9)
-echo "  free disk in $WORK: ${free_gb} GB"; [ "$free_gb" -ge 40 ] || fail "Need at least 40 GB free (80 recommended)."
+echo "  free disk in $WORK: ${free_gb} GB"; [ -n "$APP_ONLY" ] || [ "$free_gb" -ge 40 ] || fail "Need at least 40 GB free (80 recommended)."
 mem_gb=$(free -g | awk '/Mem:/{print $2}')
 echo "  WSL memory: ${mem_gb} GB, parallel jobs: $JOBS"
 [ "$mem_gb" -ge 12 ] || { JOBS=$(( JOBS > 4 ? 4 : JOBS )); echo "  low memory -> jobs limited to $JOBS"; }
@@ -110,7 +113,6 @@ fetch() { # dir url commit
   git -C "$WORK/$1" checkout -q "$3" || git -C "$WORK/$1" checkout -q FETCH_HEAD
 }
 fetch pc "$PC_REPO" "$PC_COMMIT" || fail "clone Table Tennis PC repo"
-fetch mcla "$MCLA_REPO" "$MCLA_COMMIT" || fail "clone MCLA Android repo"
 fetch libadrenotools "$ADRENO_REPO" "$ADRENO_COMMIT" || fail "clone libadrenotools"
 git -C "$WORK/libadrenotools" submodule update -q --init --recursive || fail "libadrenotools submodules"
 if [ ! -f "$REXSDK_DIR/.tt-android-patched" ]; then
@@ -121,6 +123,7 @@ fi
 echo "  SDK @ $(git -C "$REXSDK_DIR" rev-parse --short HEAD)"
 
 # host-native codegen (prebuilt official linux-amd64 release)
+if [ -z "$APP_ONLY" ]; then
 HOST_SDK="$WORK/rexglue-host"
 REXGLUE="$HOST_SDK/linux-amd64/bin/rexglue"
 if [ ! -x "$REXGLUE" ]; then
@@ -131,14 +134,15 @@ fi
 export LD_LIBRARY_PATH="$HOST_SDK/linux-amd64/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 [ "$("$REXGLUE" --version 2>&1)" = "0.10.0" ] || fail "host rexglue --version is not 0.10.0"
 echo "  host codegen ok: rexglue 0.10.0"
+fi
 
 # ---------------------------------------------------------------- patch sdk
 step "5/9 Applying the Android patches to the SDK"
 if [ ! -f "$REXSDK_DIR/.tt-android-patched" ]; then
   cp "$REXSDK_DIR/src/ui/rex_app.cpp" "$WORK/rex_app.stock.cpp"
-  ( cd "$REXSDK_DIR" && git apply "$WORK/mcla/patches/rexglue-v0.10.0-android-arm64.patch" ) \
+  ( cd "$REXSDK_DIR" && git apply "$MCLA/patches/rexglue-v0.10.0-android-arm64.patch" ) \
     > "$LOGS/05-sdk-patch.log" 2>&1 || fail "MCLA SDK patch did not apply (logs/05-sdk-patch.log)"
-  python3 "$WORK/mcla/scripts/patch_android_rexglue.py" --sdk "$REXSDK_DIR" >> "$LOGS/05-sdk-patch.log" 2>&1 \
+  python3 "$MCLA/scripts/patch_android_rexglue.py" --sdk "$REXSDK_DIR" >> "$LOGS/05-sdk-patch.log" 2>&1 \
     || fail "patch_android_rexglue.py failed (logs/05-sdk-patch.log)"
   # The MCLA entry point looks up its app by name; ours registers as "tabletennis".
   sed -i 's/WindowedApp::GetCreator("mcla")/WindowedApp::GetCreator("tabletennis")/' "$REXSDK_DIR/src/ui/windowed_app_main_sdl.cpp"
@@ -156,7 +160,7 @@ P="$WORK/project"
 mkdir -p "$P"
 rsync -a --exclude generated "$WORK/pc/project/" "$P/" 2>/dev/null || cp -r "$WORK/pc/project/." "$P/"
 cp -r "$KIT_DIR/overlay/project/." "$P/"
-cp "$WORK/mcla/src/android_gpu_driver.cpp" "$P/src/android_gpu_driver.cpp"
+cp "$KIT_DIR/../stage2/native/android_gpu_driver.cpp" "$P/src/android_gpu_driver.cpp"
 mkdir -p "$P/third_party"; rm -rf "$P/third_party/libadrenotools"
 cp -r "$WORK/libadrenotools" "$P/third_party/libadrenotools"
 # ISO-capable ReXApp + the Android hunks from the MCLA patch
@@ -164,6 +168,7 @@ cp "$P/sdk-overrides/rex_app.cpp" "$P/sdk-overrides/rex_app_android.cpp"
 patch --no-backup-if-mismatch "$P/sdk-overrides/rex_app_android.cpp" < "$WORK/rex_app.android.diff" \
   > "$LOGS/06-rexapp-merge.log" 2>&1 || fail "rex_app Android merge (logs/06-rexapp-merge.log)"
 echo "  project ready at $P"
+if [ -n "$APP_ONLY" ]; then echo; echo "Ready to build the app without the game."; exit 0; fi
 
 # ---------------------------------------------------------------- game files
 step "7/9 Validating your ISO and extracting default.xex + flash.rpf"

@@ -37,6 +37,13 @@ if(ANDROID)
     target_link_libraries(rexruntime PRIVATE adrenotools)
 endif()
 
+# The app without the game (stage 2 with --app-only): the SDK's libraries and the driver hooks.
+if(TT_APP_ONLY)
+    add_custom_target(tt_app DEPENDS rexruntime rexgpu-xenos
+        main_hook hook_impl file_redirect_hook gsl_alloc_hook)
+    return()
+endif()
+
 set(TABLETENNIS_SOURCES
     src/main.cpp
     src/intro_skip.cpp
