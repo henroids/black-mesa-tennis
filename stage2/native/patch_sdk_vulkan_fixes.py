@@ -35,8 +35,9 @@ FIXES (each measured to help; see HANDOFF.md for the history)
             compute shader (SPIR-V embedded below)                     GPU 83.5 -> 81 % at 60
   F19       persistent VkPipelineCache next to the shader storage (Qualcomm's driver
             otherwise recompiles every pipeline on every launch: Retroid Pocket Duo)
-  F21       guest memory is uploaded again only after it changed, not every frame; "tt-watch"
-            log lines (from Fisticuffs)
+  F21       TEST, off by default: guest memory is uploaded again only after it changed, not
+            every frame (--clear_memory_page_state=false, Settings > Graphics > Test);
+            "tt-watch" log lines (from Fisticuffs)
   (F10-F12 and F15-F18 are all switched off by TT_DRAW_ALL_PASSES=1: launcher
    "Hidden passes -> Drawn")
   Measured on the AYN Thor, Turnip Gen8 V38/V39, 720p, FXAA, 60 FPS setting, rallies.
@@ -1509,24 +1510,21 @@ edit("src/graphics/vulkan/pipeline_cache.cpp", (
               "#include <thread>", "#include <vector>"))
 done.append("F19 persistent Vulkan pipeline cache")
 
-# ---- F21 Memory looked through again only when needed. After every frame the SDK forgot which
-#      guest memory the GPU buffer has a copy of (clear_memory_page_state, on by default; Xenia
+# ---- F21 (a test, off by default) Memory looked through again only when needed. After every
+#      frame the SDK forgot which guest memory the GPU buffer has a copy of (clear_memory_page_state, on by default; Xenia
 #      Canary has it off), so every draw's memory was requested, protected and uploaded again
 #      each frame (~370 uploads, 6.6 MB, of which v95 found 5.3 MB unchanged). The game's writes
 #      are noticed page by page anyway. What isn't noticed is a write to memory that was only
-#      just allocated, so it still forgets after physical memory was allocated, freed or
-#      reprotected. Safeguard: 32 pages per frame are compared with what was uploaded; if a
-#      write was ever missed, it logs that and refreshes every frame again.
+#      just allocated, so it still forgets until 300 frames after physical memory was last
+#      allocated, freed or reprotected. Safeguard: 32 pages per frame are compared with what
+#      was uploaded; if a write was ever missed, it logs that and refreshes every frame again.
 #      From Fisticuffs (henroids/fisticuffs, build 50, Apache-2.0).
-#      --clear_memory_page_state=true gives the old behaviour.
-edit("src/graphics/command_processor.cpp", (
-    "REXCVAR_DEFINE_BOOL(clear_memory_page_state, true, \"GPU\",\n",
-    "REXCVAR_DEFINE_BOOL(clear_memory_page_state, false, \"GPU\",  // tt-android F21: was true\n"))
+#      Only with --clear_memory_page_state=false; without it, everything is as before.
 edit("include/rex/graphics/shared_memory.h", (
     "  void InvalidateAllPages();\n",
     "  void InvalidateAllPages();\n"
     "  // tt-android F21. refresh: forget what is in sync with guest memory, as the SDK does after\n"
-    "  // every frame. Otherwise only when memory was allocated or freed, or a write was missed.\n"
+    "  // every frame. Otherwise only while memory is allocated or freed, or if a write was missed.\n"
     "  void TtEndFrame(bool refresh);\n"
     "  // The buffer now holds these pages as they are at `data`.\n"
     "  void TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data);\n"), (
@@ -1536,12 +1534,14 @@ edit("include/rex/graphics/shared_memory.h", (
     "  // tt-android F21: looks at a few pages that should be in sync, in turn.\n"
     "  void TtCheckForMissedWrites();\n"
     "  bool TtIsOutdated(uint32_t page) const;\n"
+    "  bool tt_test_ = false;\n"
     "  bool tt_write_missed_ = false;\n"
     "  uint32_t tt_frame_ = 0;\n"
     "  uint32_t tt_refreshes_ = 0;\n"
     "  uint32_t tt_uploads_ = 0;\n"
     "  uint32_t tt_check_next_page_ = 0;\n"
     "  uint32_t tt_memory_changes_seen_ = 0;\n"
+    "  uint32_t tt_last_change_frame_ = 0;\n"
     "  // Page, and the frame it was first found outdated in.\n"
     "  std::vector<std::pair<uint32_t, uint32_t>> tt_suspects_;\n"
     "  // What was uploaded, by address. Only pages that were uploaded take up memory.\n"
@@ -1552,11 +1552,14 @@ edit("src/graphics/shared_memory.cpp", (
     "void SharedMemory::InvalidateAllPages() {\n",
     """// tt-android F21
 void SharedMemory::TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data) {
+  ++tt_uploads_;
+  if (!tt_test_) {
+    return;
+  }
   if (!tt_uploaded_) {
     tt_uploaded_.reset(static_cast<uint8_t*>(std::calloc(kBufferSize, 1)));
     tt_uploaded_known_.assign(kBufferSize >> page_size_log2_, false);
   }
-  ++tt_uploads_;
   if (tt_uploaded_) {
     std::memcpy(tt_uploaded_.get() + (size_t(page_first) << page_size_log2_), data,
                 size_t(page_count) << page_size_log2_);
@@ -1566,10 +1569,16 @@ void SharedMemory::TtUploaded(uint32_t page_first, uint32_t page_count, const ui
 
 void SharedMemory::TtEndFrame(bool refresh) {
   auto global_lock = global_critical_region_.Acquire();
+  tt_test_ = !refresh;
   // Memory that is allocated anew isn't watched yet where the game writes to it now.
+  // While the game loads, that happens all the time, so everything stays as it was until then.
+  constexpr uint32_t kCalmFrames = 300;
   const uint32_t changes = memory::tt_physical_memory_changes;
-  if (refresh || tt_write_missed_ || changes != tt_memory_changes_seen_) {
+  if (changes != tt_memory_changes_seen_) {
     tt_memory_changes_seen_ = changes;
+    tt_last_change_frame_ = tt_frame_;
+  }
+  if (refresh || tt_write_missed_ || tt_frame_ - tt_last_change_frame_ < kCalmFrames) {
     ++tt_refreshes_;
     SetSystemPageBlocksValidWithGpuDataWritten();
   } else {
@@ -1675,6 +1684,6 @@ text = text.replace("\nPhysicalHeap::PhysicalHeap()",
 if "#include <atomic>" not in text:
     text = text.replace("#include", "#include <atomic>\n#include", 1)
 path.write_text(text)
-done.append("F21 guest memory refreshed only when needed, not every frame")
+done.append("F21 guest memory refreshed only when needed (test: --clear_memory_page_state=false)")
 
 print("\n".join(done))

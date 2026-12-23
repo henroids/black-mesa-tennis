@@ -335,6 +335,9 @@ public final class LauncherActivity extends Activity {
                 () -> { settings.showFps = !settings.showFps; changed(); });
         settingRow(card, R.drawable.sb_passes, "Hidden passes", Settings.HIDDEN_PASS_LABELS[settings.hiddenPasses],
                 () -> { settings.hiddenPasses = 1 - settings.hiddenPasses; changed(); });
+        settingRow(card, R.drawable.sb_perflog, "Test: less copying", settings.lessCopying
+                        ? "On (may be faster; look for wrong pictures and crackling)" : "Off (normal)",
+                () -> { settings.lessCopying = !settings.lessCopying; changed(); });
     }
 
     private void driverRows(LinearLayout card) {
