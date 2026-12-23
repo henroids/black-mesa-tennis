@@ -19,6 +19,7 @@ recompile it locally on your own machine.
 | Silkscreen (Jason Kottke), VT323 (Peter Hull), Space Grotesk (Florian Karsten) fonts | SIL Open Font License 1.1 | `stage2/app/assets/fonts/` | the `*-OFL.txt` files there |
 | [Sunflower Seeds Native](https://github.com/henroids/sunflower-seeds-native) (start-screen look, bulb icons, log sending) | GPL-3.0-or-later | `stage2/app/java/`, `stage2/app/res/drawable-nodpi/sb_*.png` | [LICENSE](LICENSE) |
 | [Fisticuffs](https://github.com/henroids/fisticuffs) (updater, game pack) | Apache-2.0 | `Updater.java` and `GamePack.java` in `stage2/app/java/`, `.github/workflows/release-app.yml` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| [Fisticuffs](https://github.com/henroids/fisticuffs) (F21, guest memory refreshed only when needed) | Apache-2.0 | part of `stage2/native/patch_sdk_vulkan_fixes.py` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 Because it includes GPL-3.0 code from the MCLA Android port, this repository as a whole
 is distributed under the **GPL-3.0** (see [LICENSE](LICENSE)). The MIT, BSD and zlib

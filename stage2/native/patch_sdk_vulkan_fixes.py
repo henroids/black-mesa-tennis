@@ -35,6 +35,9 @@ FIXES (each measured to help; see HANDOFF.md for the history)
             compute shader (SPIR-V embedded below)                     GPU 83.5 -> 81 % at 60
   F19       persistent VkPipelineCache next to the shader storage (Qualcomm's driver
             otherwise recompiles every pipeline on every launch: Retroid Pocket Duo)
+  F21       TEST, off by default: guest memory is uploaded again only after it changed, not
+            every frame (--clear_memory_page_state=false, Settings > Graphics > Test);
+            "tt-watch" log lines (from Fisticuffs)
   (F10-F12 and F15-F18 are all switched off by TT_DRAW_ALL_PASSES=1: launcher
    "Hidden passes -> Drawn")
   Measured on the AYN Thor, Turnip Gen8 V38/V39, 720p, FXAA, 60 FPS setting, rallies.
@@ -1506,5 +1509,181 @@ edit("src/graphics/vulkan/pipeline_cache.cpp", (
     includes=("#include <atomic>", "#include <chrono>", "#include <filesystem>", "#include <mutex>",
               "#include <thread>", "#include <vector>"))
 done.append("F19 persistent Vulkan pipeline cache")
+
+# ---- F21 (a test, off by default) Memory looked through again only when needed. After every
+#      frame the SDK forgot which guest memory the GPU buffer has a copy of (clear_memory_page_state, on by default; Xenia
+#      Canary has it off), so every draw's memory was requested, protected and uploaded again
+#      each frame (~370 uploads, 6.6 MB, of which v95 found 5.3 MB unchanged). The game's writes
+#      are noticed page by page anyway. What isn't noticed is a write to memory that was only
+#      just allocated, so it still forgets until 300 frames after physical memory was last
+#      allocated, freed or reprotected. Safeguard: 32 pages per frame are compared with what
+#      was uploaded; if a write was ever missed, it logs that and refreshes every frame again.
+#      From Fisticuffs (henroids/fisticuffs, build 50, Apache-2.0).
+#      Only with --clear_memory_page_state=false; without it, everything is as before.
+edit("include/rex/graphics/shared_memory.h", (
+    "  void InvalidateAllPages();\n",
+    "  void InvalidateAllPages();\n"
+    "  // tt-android F21. refresh: forget what is in sync with guest memory, as the SDK does after\n"
+    "  // every frame. Otherwise only while memory is allocated or freed, or if a write was missed.\n"
+    "  void TtEndFrame(bool refresh);\n"
+    "  // The buffer now holds these pages as they are at `data`.\n"
+    "  void TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data);\n"), (
+    "  uint32_t num_system_page_flags_ = 0;\n",
+    "  uint32_t num_system_page_flags_ = 0;\n"
+    "\n"
+    "  // tt-android F21: looks at a few pages that should be in sync, in turn.\n"
+    "  void TtCheckForMissedWrites();\n"
+    "  bool TtIsOutdated(uint32_t page) const;\n"
+    "  bool tt_test_ = false;\n"
+    "  bool tt_write_missed_ = false;\n"
+    "  uint32_t tt_frame_ = 0;\n"
+    "  uint32_t tt_refreshes_ = 0;\n"
+    "  uint32_t tt_uploads_ = 0;\n"
+    "  uint32_t tt_check_next_page_ = 0;\n"
+    "  uint32_t tt_memory_changes_seen_ = 0;\n"
+    "  uint32_t tt_last_change_frame_ = 0;\n"
+    "  // Page, and the frame it was first found outdated in.\n"
+    "  std::vector<std::pair<uint32_t, uint32_t>> tt_suspects_;\n"
+    "  // What was uploaded, by address. Only pages that were uploaded take up memory.\n"
+    "  std::unique_ptr<uint8_t, decltype(&std::free)> tt_uploaded_{nullptr, &std::free};\n"
+    "  std::vector<bool> tt_uploaded_known_;\n"),
+    includes=("#include <cstdlib>", "#include <memory>", "#include <utility>", "#include <vector>"))
+edit("src/graphics/shared_memory.cpp", (
+    "void SharedMemory::InvalidateAllPages() {\n",
+    """// tt-android F21
+void SharedMemory::TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data) {
+  ++tt_uploads_;
+  if (!tt_test_) {
+    return;
+  }
+  if (!tt_uploaded_) {
+    tt_uploaded_.reset(static_cast<uint8_t*>(std::calloc(kBufferSize, 1)));
+    tt_uploaded_known_.assign(kBufferSize >> page_size_log2_, false);
+  }
+  if (tt_uploaded_) {
+    std::memcpy(tt_uploaded_.get() + (size_t(page_first) << page_size_log2_), data,
+                size_t(page_count) << page_size_log2_);
+    std::fill_n(tt_uploaded_known_.begin() + page_first, page_count, true);
+  }
+}
+
+void SharedMemory::TtEndFrame(bool refresh) {
+  auto global_lock = global_critical_region_.Acquire();
+  tt_test_ = !refresh;
+  // Memory that is allocated anew isn't watched yet where the game writes to it now.
+  // While the game loads, that happens all the time, so everything stays as it was until then.
+  constexpr uint32_t kCalmFrames = 300;
+  const uint32_t changes = memory::tt_physical_memory_changes;
+  if (changes != tt_memory_changes_seen_) {
+    tt_memory_changes_seen_ = changes;
+    tt_last_change_frame_ = tt_frame_;
+  }
+  if (refresh || tt_write_missed_ || tt_frame_ - tt_last_change_frame_ < kCalmFrames) {
+    ++tt_refreshes_;
+    SetSystemPageBlocksValidWithGpuDataWritten();
+  } else {
+    TtCheckForMissedWrites();
+  }
+  constexpr uint32_t kLogFrames = 600;
+  if (++tt_frame_ % kLogFrames == 0) {
+    REXLOG_INFO("tt-watch: all memory refreshed in {} of {} frames, {:.1f} uploads per frame",
+                tt_refreshes_, kLogFrames, float(tt_uploads_) / kLogFrames);
+    tt_refreshes_ = tt_uploads_ = 0;
+  }
+}
+
+bool SharedMemory::TtIsOutdated(uint32_t page) const {
+  const uint64_t in_sync =
+      system_page_flags_valid_[page >> 6] & ~system_page_flags_valid_and_gpu_written_[page >> 6];
+  return (in_sync >> (page & 63) & 1) && tt_uploaded_ && tt_uploaded_known_[page] &&
+         std::memcmp(tt_uploaded_.get() + (size_t(page) << page_size_log2_),
+                     memory_.TranslatePhysical(page << page_size_log2_),
+                     size_t(1) << page_size_log2_);
+}
+
+void SharedMemory::TtCheckForMissedWrites() {
+  // The SDK is told that a file was read after it is in memory, so a page may be outdated for a
+  // moment. Only one that stays so was missed.
+  constexpr uint32_t kFramesToSettle = 60;
+  constexpr size_t kMostSuspects = 32;
+  constexpr uint32_t kPagesPerFrame = 32;
+  constexpr uint32_t kBlocksPerFrame = 256;
+  std::erase_if(tt_suspects_, [this](const std::pair<uint32_t, uint32_t>& suspect) {
+    if (tt_frame_ - suspect.second < kFramesToSettle) {
+      return false;
+    }
+    if (!tt_write_missed_ && TtIsOutdated(suspect.first)) {
+      tt_write_missed_ = true;
+      REXLOG_WARN("tt-watch: a write to {:08X} was missed; refreshing every frame from now on",
+                  suspect.first << page_size_log2_);
+    }
+    return true;
+  });
+  uint32_t pages = 0;
+  for (uint32_t blocks = 0; blocks < kBlocksPerFrame && pages < kPagesPerFrame; ++blocks) {
+    const uint32_t block = tt_check_next_page_ >> 6;
+    uint64_t to_check = system_page_flags_valid_[block] &
+                        ~system_page_flags_valid_and_gpu_written_[block] &
+                        (UINT64_MAX << (tt_check_next_page_ & 63));
+    tt_check_next_page_ = (block + 1) % num_system_page_flags_ << 6;
+    for (; to_check; to_check &= to_check - 1) {
+      const uint32_t page = (block << 6) + std::countr_zero(to_check);
+      if (pages++ == kPagesPerFrame) {
+        tt_check_next_page_ = page;
+        break;
+      }
+      if (tt_suspects_.size() < kMostSuspects && TtIsOutdated(page)) {
+        tt_suspects_.emplace_back(page, tt_frame_);
+      }
+    }
+  }
+}
+
+void SharedMemory::InvalidateAllPages() {
+"""),
+    prelude="namespace rex::memory {\n"
+            "extern std::atomic<uint32_t> tt_physical_memory_changes;  // xmemory.cpp, F21\n"
+            "}  // namespace rex::memory",
+    includes=("#include <algorithm>", "#include <atomic>", "#include <bit>", "#include <cstdlib>",
+              "#include <cstring>", "#include <rex/logging/macros.h>"))
+edit("src/graphics/vulkan/shared_memory.cpp", (
+    "      std::memcpy(upload_buffer_mapping,\n"
+    "                  memory().TranslatePhysical(upload_range_start << page_size_log2()),\n"
+    "                  upload_buffer_size);\n",
+    "      TtUploaded(upload_range_start, uint32_t(upload_buffer_size >> page_size_log2()),  // F21\n"
+    "                 memory().TranslatePhysical(upload_range_start << page_size_log2()));\n"
+    "      std::memcpy(upload_buffer_mapping,\n"
+    "                  memory().TranslatePhysical(upload_range_start << page_size_log2()),\n"
+    "                  upload_buffer_size);\n"))
+edit(CP, (
+    "    if (REXCVAR_GET(clear_memory_page_state) && shared_memory_) {\n"
+    "      shared_memory_->SetSystemPageBlocksValidWithGpuDataWritten();\n",
+    "    if (shared_memory_) {\n"
+    "      shared_memory_->TtEndFrame(REXCVAR_GET(clear_memory_page_state));  // tt-android F21\n"))
+# Count allocating, freeing and reprotecting physical memory.
+path = sdk / "src/system/xmemory.cpp"
+text = path.read_text()
+for name, old, new in (
+        [(n, "  return true;\n}\n", "  ++tt_physical_memory_changes;  // tt-android F21\n  return true;\n}\n")
+         for n in ("Alloc", "AllocFixed", "AllocRange")] +
+        [(n, "  auto global_lock = global_critical_region_.Acquire();\n",
+          "  auto global_lock = global_critical_region_.Acquire();\n"
+          "  ++tt_physical_memory_changes;  // tt-android F21\n")
+         for n in ("Decommit", "Release", "Protect")]):
+    start = text.find(f"\nbool PhysicalHeap::{name}(")
+    end = text.find("\n}\n", start) + 3
+    if start < 0 or text[start:end].count(old) != 1:
+        sys.exit(f"F21: PhysicalHeap::{name} not as expected (SDK changed?)")
+    text = text[:start] + text[start:end].replace(old, new) + text[end:]
+if text.count("\nPhysicalHeap::PhysicalHeap()") != 1:
+    sys.exit("F21: PhysicalHeap constructor not found")
+text = text.replace("\nPhysicalHeap::PhysicalHeap()",
+                    "\n// tt-android F21: read by SharedMemory::TtEndFrame.\n"
+                    "std::atomic<uint32_t> tt_physical_memory_changes{0};\n"
+                    "\nPhysicalHeap::PhysicalHeap()")
+if "#include <atomic>" not in text:
+    text = text.replace("#include", "#include <atomic>\n#include", 1)
+path.write_text(text)
+done.append("F21 guest memory refreshed only when needed (test: --clear_memory_page_state=false)")
 
 print("\n".join(done))

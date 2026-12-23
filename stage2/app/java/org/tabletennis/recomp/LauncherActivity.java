@@ -154,7 +154,18 @@ public final class LauncherActivity extends Activity {
         strip.setPadding(dp(16), dp(5), dp(8), dp(5));
         TextView title = Board.label(this, "Table Tennis", 20, Board.ON_STRIP);
         title.setSingleLine();
-        strip.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        strip.addView(title);
+        TextView build = Board.label(this, "Build " + BuildConfig.BUILD, 11, Board.MINT);
+        build.setSingleLine();
+        build.setGravity(Gravity.CENTER);
+        build.setBackgroundColor(Board.BG);
+        build.setPadding(dp(10), 0, dp(10), 0);
+        build.setContentDescription("Build " + BuildConfig.BUILD + ", check for updates");
+        Board.press(build, v -> { if (busy) return; if (update == null) checkForUpdate(true); else installUpdate(); });
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, dp(34));
+        bp.leftMargin = dp(12);
+        strip.addView(build, bp);
+        strip.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
         clock = Board.label(this, "", 11, Board.ON_STRIP);
         clock.setPadding(0, 0, dp(14), 0);
         strip.addView(clock);
@@ -358,6 +369,9 @@ public final class LauncherActivity extends Activity {
                 () -> { settings.showFps = !settings.showFps; changed(); });
         settingRow(card, R.drawable.sb_passes, "Hidden passes", Settings.HIDDEN_PASS_LABELS[settings.hiddenPasses],
                 () -> { settings.hiddenPasses = 1 - settings.hiddenPasses; changed(); });
+        settingRow(card, R.drawable.sb_perflog, "Test: less copying", settings.lessCopying
+                        ? "On (may be faster; look for wrong pictures and crackling)" : "Off (normal)",
+                () -> { settings.lessCopying = !settings.lessCopying; changed(); });
     }
 
     private void driverRows(LinearLayout card) {
