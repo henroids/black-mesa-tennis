@@ -12,9 +12,11 @@
 > [!IMPORTANT]
 > **This repository contains no game code, data or assets, and never will.**
 > You need **your own legally obtained retail copy** of the game, as a disc image (ISO) made from
-> your own disc. The build scripts read that ISO on your own computer and turn it into an APK for
-> **your own device**. Please don't ask for, link to or share ISOs, and **don't share the APK you
-> build**: it contains data from your copy of the game. This project doesn't support piracy in
+> your own disc. The build scripts read that ISO on your own computer and turn it into a **game
+> pack** for **your own devices**. Please don't ask for, link to or share ISOs, and **don't share
+> the game pack** (`TableTennis-game.zip`): it is made from your copy of the game. The app itself,
+> here under Releases, has nothing of the game in it and does nothing without your own pack and
+> ISO. This project doesn't support piracy in
 > any form.
 
 > [!NOTE]
@@ -147,7 +149,8 @@ described in [docs/DEVLOG.md](docs/DEVLOG.md)):
    password), and double-click the installer again.
 4. **Game disc** → pick **your own ISO**, then **Build APK**. The installer installs the build tools, gets
    the latest version, checks your ISO, builds everything (1–2 hours the first time), and
-   puts `TableTennis.apk` in your **Downloads** folder (**Open APK folder** shows it).
+   puts `TableTennis.apk` (the app) and `TableTennis-game.zip` (your game pack) in your
+   **Downloads** folder (**Open APK folder** shows them).
 
 Run it again whenever you want the latest version. It remembers your ISO and skips finished
 steps, so updates take minutes.
@@ -172,23 +175,33 @@ Details and troubleshooting are in [docs/BUILDING.md](docs/BUILDING.md):
    ```bash
    cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh
    ```
-   The finished `TableTennis.apk` is copied to your Windows **Downloads** folder.
+   The app, `TableTennis.apk`, and your game pack, `TableTennis-game.zip`, are copied to your
+   Windows **Downloads** folder.
 
 If a stage fails, it says so and leaves a log zip (`~/tt-android/tt-stage1-logs.zip` or
 `tt-stage2-logs.zip`). Those contain build logs only, no game files.
 
 ## Installing and first launch
 
-1. Copy `TableTennis.apk` to your device and install it (allow installs from your file manager
-   if Android asks).
+1. Copy `TableTennis.apk` and `TableTennis-game.zip` to your device and install the APK (allow
+   installs from your file manager if Android asks).
 2. Open **Table Tennis**.
 3. **Game disc → Choose**, and pick your ISO on the device. It is copied into the app's own folder
    once (keep the screen on until it says *Disc ready*).
-4. *(Snapdragon 8 Gen 2 devices)* **Import driver**, pick a Turnip driver package (`.zip` /
+4. **Settings → Game → Game pack**, and pick `TableTennis-game.zip`. Once is enough: updates of
+   the app leave it alone.
+5. *(Snapdragon 8 Gen 2 devices)* **Import driver**, pick a Turnip driver package (`.zip` /
    `.adpkg`), and select it under **Settings → GPU driver**. On other chips, try the system driver first.
-5. Choose **Play**. The first time you visit each screen, there's a short stutter while shaders
+6. Choose **Play**. The first time you visit each screen, there's a short stutter while shaders
    are prepared. They're kept for later sessions, so it settles down after one pass through the
    menus.
+
+### Updates
+
+The app looks for a newer build on this repository's Releases when you open it, and installs it
+when you press **Update**. **Settings → App → Check for updates** does the same. Most updates need
+nothing else. When one needs a new game pack, the app says so first: run stage 2 again and pick
+the new `TableTennis-game.zip`.
 
 ## Recommended settings
 
@@ -263,7 +276,8 @@ Please don't attach ISOs, APKs or other game files.
 | Path | What it is |
 |---|---|
 | `stage1/` | One-time setup: toolchain, ISO check, game recompilation |
-| `stage2/` | Builds the APK: emulator fixes (`native/`), the Android app and launcher (`app/`) |
+| `third_party/mcla/` | The parts of the MCLA Android port that the build needs |
+| `stage2/` | Builds the app and the game pack: emulator fixes (`native/`), the Android app and launcher (`app/`) |
 | `Install-Table-Tennis.cmd`, `tools/installer/` | Windows installer: your ISO in, APK out |
 | `tools/use_version.sh` | Switch to an earlier build (`bash tools/use_version.sh 61`) |
 | `assets/` | Images for this README (original artwork, no game assets) |
@@ -277,7 +291,7 @@ Please don't attach ISOs, APKs or other game files.
 Built on the work of:
 - **[Table-Tennis-Rockstar-PC](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC)** by davidptrssvea: the PC static recompilation this port is based on (MIT).
 - **[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk)**: the recompiler and runtime (derived from the Xenia project).
-- **[MCLA Android port](https://github.com/gabrielbskk/mcla-recomp-android-g)**: Android build layout and custom driver loading (GPL-3.0).
+- **MCLA Android port** by gabrielbskk (its repository is no longer available; the parts used are in [third_party/mcla](third_party/mcla)): Android build layout and custom driver loading (GPL-3.0).
 - **[libadrenotools](https://github.com/bylaws/libadrenotools)**, **SDL3**, and the fonts **Silkscreen**, **VT323**, **Space Grotesk** and **GamePocket** (SIL OFL).
 
 This repository is distributed under the **GPL-3.0** ([LICENSE](LICENSE)); details in [NOTICE.md](NOTICE.md).

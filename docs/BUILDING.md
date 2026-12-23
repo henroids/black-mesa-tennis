@@ -1,9 +1,9 @@
 # Building black-mesa-tennis
 
 This guide turns **your own** retail Xbox 360 ISO of *Rockstar Games presents Table Tennis*
-into an APK for **your own** Android device. Nothing in this repository contains game code
-or data; everything game-related is produced on your computer from your ISO, and the
-resulting APK must not be shared.
+into a **game pack** for **your own** Android devices, and builds the app that uses it. Nothing in
+this repository contains game code or data; everything game-related is produced on your computer
+from your ISO, and the game pack (`TableTennis-game.zip`) must not be shared.
 
 > **On Windows, the easiest route is `Install-Table-Tennis.cmd`** in the repository root: it does
 > everything below for you (see the README). This page is the manual route and the reference.
@@ -21,8 +21,8 @@ Windows drives appear under `/mnt/`: `C:\Games\TableTennis.iso` becomes
 `/mnt/c/Games/TableTennis.iso`.
 
 ### Ubuntu 24.04 (native)
-Works the same; the APK just isn't copied to a Windows Downloads folder automatically. It
-stays at `~/tt-android/TableTennis.apk`.
+Works the same; the files just aren't copied to a Windows Downloads folder automatically. They
+stay in `~/tt-android/`.
 
 ## 2. Get the repository
 
@@ -52,13 +52,15 @@ cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh
 ```
 
 It applies this project's emulator changes to a fresh copy of the ReXGlue SDK sources
-(so removed changes are really gone), rebuilds what changed, packages the Android app and
-copies `TableTennis.apk` to your Windows **Downloads** folder. The first stage 2 run downloads
+(so removed changes are really gone), rebuilds what changed, packages the Android app and the
+game pack, and copies `TableTennis.apk` and `TableTennis-game.zip` to your Windows **Downloads**
+folder. After the first time you only need it when the app asks for a new game pack: the app
+updates itself. The first stage 2 run downloads
 a clean copy of the SDK sources once.
 
 ## 5. Install
 
-Copy the APK to the device and install it, then follow
+Copy both files to the device and install the APK, then follow
 [Installing and first launch](../README.md#installing-and-first-launch).
 
 ## Going back to an earlier build
@@ -68,6 +70,14 @@ cd ~/black-mesa-tennis && bash tools/use_version.sh 61   # any build number from
 bash stage2/tt_android_stage2.sh
 git checkout main && git pull                            # back to the newest build later
 ```
+
+## Releases (for the repository's owner)
+
+GitHub builds the app without the game (`.github/workflows/release-app.yml`) whenever
+`versionName` changes, and publishes it as release `v<build>`; the text is the message of the
+commit `v<build>: ...`. It needs the secret `TT_SIGNING_KEY_B64`, once: `tools/copy_signing_key.sh`
+puts it on the clipboard. Android only installs updates signed with that same key, so keep
+`~/table-tennis-signing-key.keystore` safe and private.
 
 ## Troubleshooting
 

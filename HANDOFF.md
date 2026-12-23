@@ -2,7 +2,7 @@
 
 This is a briefing for an AI assistant (or developer) picking up this project. It covers
 the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-23 (build **v114**).
+test showed, and where things stand now. Last updated 2026-12-24 (build **v114**; v116 on test in branch `updates`).
 
 ---
 
@@ -218,6 +218,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v112** | Logs sent from the app go to their own private repository, `henroids/black-mesa-tennis-logs`, folder `logs/` (owner: this is a different project from Sunflower Seeds). The owner creates that repository and the key. | Works: first Duo logs arrived 2026-12-23 |
 | **v113** | **F20**: v112's Duo log (owner: moving the player is fine, but on the serve no adjusting left at all, right only with a lag and only once) shows Android's own values for the left stick stop at −0.75…−0.79 to the left but 0.92…0.95 to the right, and the game gets exactly that; no stalls or missed reads at the serves (~50–53 FPS). Guess: the serve needs nearly full travel. F20 counts 72% of the travel as full on Retroid's built-in controller only (vendor 2022, product 3001), direction kept. | Maths checked on its own; waiting for the owner's serve test. If it isn't fixed, look at the game's serve code (threshold / step logic) and compare with the Thor |
 | **v114** | **The Duo serve problem was the device's stick calibration, not the port.** Owner recalibrated the sticks on the Duo; the next log shows the left stick at −1.00…1.00 (was −0.79…0.95) and he says it works. F20, D6 and `StickMonitor.java` removed (owner doesn't want extra sensitivity in rallies); the input code is back to what it was in v110. An old `controller.txt` may stay in the Duo's logs folder; ignore it. | If someone reports weak or one-sided aiming or serving: calibrate the sticks first |
+| **v116** (branch `updates`) | Auto update and the split into app and game pack (see "Decided"). MCLA's repository has disappeared, so the parts used are in `third_party/mcla` now; before that a fresh install could no longer work. | GitHub builds it (6 min, 35 MB, pack abi `db7b524423e61c49`). Not run on a device yet; the pack part of stage 2 hasn't been run at all |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -323,8 +324,16 @@ The owner considers the Thor work finished (60 FPS reached). Open items, in orde
    Hidden passes → Drawn.
 
 ### Pinned / decided
-- **No auto update (owner, 2026-12-22):** not worth it, the project is mostly finished. (It would
-  need the game code split out of the APK first, since the APK can't be published.)
+- **Auto update (owner, 2026-12-24; he had declined it on the 22nd):** modelled on Fisticuffs.
+  *App* = Java, `librexruntime.so`, `librexgpu-xenos.so`, driver hooks: built by GitHub
+  (`release-app.yml`, runs `stage1 --app-only` and `stage2 --app-only`) when `stage2/app/build.gradle`
+  changes, published as release `v<N>`, offered by `Updater.java`. Nothing of the game may be in
+  it (stage 2 checks). *Game pack* = `libmain.so` + `flash.rpf`: only built on the owner's PC,
+  imported by `GamePack.java`, never published. So SDK `.cpp`, `include/rex/graphics` and Java
+  changes reach him by an app update alone. Any other SDK header change alters the `abi` id and he
+  must run stage 2 again: batch those and tell him. Changes in `stage2/native` (main.cpp,
+  tabletennis_app.h with the FPS counter, profiler, game edits) need a new pack to show, but the
+  old one keeps working. The commit message `v<N>: ...` is the "what's new" text he reads.
 - **Shadows / pass B**: keep the shadows (owner). Real shadows are shaders `f895` + `8cc4`
   (~7 draws); the background is mostly `a452`. All of pass B is only ~+0.7 FPS.
 - **Turnip sysmem**: within noise in three measurements; not added.
