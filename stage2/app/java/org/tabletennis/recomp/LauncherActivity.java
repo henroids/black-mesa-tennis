@@ -30,6 +30,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -395,8 +396,8 @@ public final class LauncherActivity extends Activity {
         settingRow(card, R.drawable.sb_perflog, "Performance log", onOff(settings.perfLog),
                 () -> { settings.perfLog = !settings.perfLog; changed(); });
         settingRow(card, R.drawable.sb_export, "Export logs", "Save a zip on this device", this::exportLogs);
-        settingRow(card, R.drawable.sb_send, "Send logs to your PC", LogUpload.toPc(this)
-                        ? "On: over Wi-Fi, while its App updates window is open" : "Off",
+        settingRow(card, R.drawable.sb_send, "Backup: logs to your PC", LogUpload.toPc(this)
+                        ? "On: over Wi-Fi, when GitHub doesn't work" : "Off",
                 () -> {
                     LogUpload.setToPc(this, !LogUpload.toPc(this));
                     refresh();
@@ -668,17 +669,17 @@ public final class LauncherActivity extends Activity {
             Updater.Release found = null;
             String result = "";
             try {
-                PcShare pc = PcShare.find();
-                if (pc != null) {
-                    found = Updater.onPc(pc, BuildConfig.BUILD);
-                    if (found == null) result = "Your PC has nothing newer.";
-                } else if (asked) {  // only then: nobody needs GitHub asked at every start
-                    result = "No PC found on this Wi-Fi. ";
-                    found = Updater.onGitHub(BuildConfig.BUILD);
-                    if (found == null) result += "GitHub has nothing newer.";
-                }
+                found = Updater.onGitHub(BuildConfig.BUILD);
+                if (found == null) result = "This is the newest build.";
             } catch (Exception e) {
-                result += "Couldn't check for updates: " + e.getMessage() + ".";
+                result = "Couldn't check for updates: " + e.getMessage() + ".";
+                PcShare pc = PcShare.find();  // the backup, when GitHub can't be reached
+                if (pc != null) {
+                    try {
+                        found = Updater.onPc(pc, BuildConfig.BUILD);
+                        if (found == null) result = "GitHub can't be reached, and your PC has nothing newer.";
+                    } catch (IOException ignored) { }  // GitHub's error is the one to show
+                }
             }
             final Updater.Release release = found;
             final String done = result;

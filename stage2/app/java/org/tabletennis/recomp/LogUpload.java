@@ -20,9 +20,9 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Sends each finished session's logs to the owner's PC on the same Wi-Fi (PcShare), or to his
- * private log repository on GitHub. Both are off until turned on in Settings > Logs. GitHub is
- * only tried when no PC answers, and needs a
+ * Sends each finished session's logs to the owner's private log repository on GitHub, so a run
+ * can be looked at without a computer. If that fails, and he turned it on, his PC on the same
+ * Wi-Fi gets them (PcShare). Both are off until turned on in Settings > Logs; GitHub needs a
  * fine-grained GitHub key that may write that one repository, kept only in this app's private
  * preferences on this device. Each session goes up once, as
  * logs/<device model>-<session end>.zip; one that fails is tried again next time the
@@ -88,7 +88,6 @@ final class LogUpload {
 
     /** Null when the zip is on the PC or in the repository, else why not. */
     private static String upload(Context c, String key, long ended, long sent) {
-        HttpURLConnection h = null;
         try {
             ByteArrayOutputStream zip = new ByteArrayOutputStream();
             LogExporter.write(c, zip, sent);
@@ -96,14 +95,25 @@ final class LogUpload {
             String device = Build.MODEL.replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
             String name = device + "-"
                     + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date(ended)) + ".zip";
-            PcShare pc = toPc(c) ? PcShare.find() : null;
+            String error = key.isEmpty() ? null : toGitHub(key, name, zip.toByteArray());
+            if (!key.isEmpty() && error == null || !toPc(c)) return error;
+            PcShare pc = PcShare.find();
             if (pc != null) {
                 pc.sendLog(name, zip.toByteArray());
                 return null;
             }
-            if (key.isEmpty()) return "no PC found. Is its App updates window open, on the same Wi-Fi?";
+            return (error == null ? "" : error + ", and ") + "no PC was found on this Wi-Fi";
+        } catch (IOException e) {
+            return "no connection";
+        }
+    }
+
+    /** Null when the zip is in the repository, else why not. */
+    private static String toGitHub(String key, String name, byte[] zip) {
+        HttpURLConnection h = null;
+        try {
             byte[] body = ("{\"message\":\"Table Tennis log " + name + "\",\"content\":\""
-                    + Base64.encodeToString(zip.toByteArray(), Base64.NO_WRAP) + "\"}")
+                    + Base64.encodeToString(zip, Base64.NO_WRAP) + "\"}")
                     .getBytes(StandardCharsets.UTF_8);
             h = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/contents/"
                     + FOLDER + "/" + name).openConnection();

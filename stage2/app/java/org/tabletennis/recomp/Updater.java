@@ -30,10 +30,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Updates the app from the owner's PC on the same Wi-Fi (PcShare; stage 2 puts each build there),
- * or from this project's GitHub releases, which .github/workflows/release-app.yml
+ * Updates the app from this project's GitHub releases, which .github/workflows/release-app.yml
  * makes: tag v&lt;build&gt; with one APK that has nothing of the game in it. Android itself refuses
- * an APK signed with another key. After Fisticuffs (henroids/fisticuffs, Apache-2.0).
+ * an APK signed with another key. When GitHub
+ * can't be reached, the owner's PC on the same Wi-Fi can offer one (PcShare, stage 2 --wifi).
+ * After Fisticuffs (henroids/fisticuffs, Apache-2.0).
  */
 final class Updater {
     private static final String REPO = "henroids/black-mesa-tennis";

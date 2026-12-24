@@ -8,12 +8,14 @@
 #   TableTennis.apk        the app, without anything of the game; it updates itself from GitHub
 #   TableTennis-game.zip   the game pack, made from your own disc: for your own devices only
 #
+# --wifi also offers the app to your devices over your own Wi-Fi: the backup without GitHub.
 # --app-only builds just the app (GitHub does: .github/workflows/release-app.yml).
 set -uo pipefail
 
 WORK="${TT_WORK:-$HOME/tt-android}"
 KIT2="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_ONLY=""; [ "${1:-}" = --app-only ] && APP_ONLY=1
+WIFI=""; [ "${1:-}" = --wifi ] && WIFI=1
 LOGS="$WORK/logs2"
 JOBS="${JOBS:-4}"
 NDK_VER=30.0.16248370
@@ -216,7 +218,8 @@ fi
 package_logs
 if [ -n "$DEST" ] && [ -d "$DEST" ] && cp "$WORK/TableTennis.apk" "$WORK/TableTennis-game.zip" "$DEST/"; then
   echo "  copied to your Windows Downloads folder: TableTennis.apk and TableTennis-game.zip"
-  if share_app "$DEST"; then echo "  your devices can get the update while the App updates window is open"
+  if [ -z "$WIFI" ]; then :
+  elif share_app "$DEST"; then echo "  your devices can get the update while the App updates window is open"
   else echo "  WARNING: could not set up Downloads/App updates; install TableTennis.apk by hand"; fi
 else
   echo "  could not find your Downloads folder automatically; run:"
