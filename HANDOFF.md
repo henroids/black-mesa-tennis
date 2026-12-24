@@ -221,6 +221,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v115** (branch `speed`) | **F21**, from Fisticuffs build 50: the SDK forgot after every frame which guest memory the GPU buffer already holds (`clear_memory_page_state`, on by default), so nearly everything drawn was uploaded again (Duo, 2026-12-23: 369 uploads / 6.6 MB per frame; v95 had found 5.3 of 6.7 MB unchanged). Now it forgets only after physical memory was allocated, freed or reprotected, and compares 32 pages per frame as a safeguard: one missed write logs `tt-watch: a write to ... was missed` and brings the old way back for the session. `--clear_memory_page_state=true` = old behaviour. | **Withdrawn before any result:** in Fisticuffs the same change (build 50) gave an orange head and crackling commentary on the Duo. See v117 |
 | **v116** (branch `updates`) | Auto update and the split into app and game pack (see "Decided"). MCLA's repository has disappeared, so the parts used are in `third_party/mcla` now; before that a fresh install could no longer work. | GitHub builds it (6 min, 35 MB, pack abi `db7b524423e61c49`). Runs on the Duo (owner, 2026-12-24) |
 | **v117** (branch `updates`) | The build number on the home screen, next to the title; a press checks for updates (owner). F21 again, now a **test that is off by default** (Settings › Graphics › "Test: less copying", `--clear_memory_page_state=false`). Also new: it goes on refreshing every frame until 300 frames after physical memory was last allocated, freed or reprotected. | Waiting for the owner: on the Duo one match with it off and one with it on, then the Thor; a second venue and other players once. Default only if picture and sound are right in several matches on both and the frame rate gains |
+| **v118** (branch `updates`) | Updates and logs over the home Wi-Fi, from Fisticuffs build 54: `tools/home-share.ps1` + `PcShare.java`, `share_app` in stage 2. | Server, search, download and log sending tested against each other on Linux (Mono); not on Windows or a device yet |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -326,6 +327,15 @@ The owner considers the Thor work finished (60 FPS reached). Open items, in orde
    Hidden passes → Drawn.
 
 ### Pinned / decided
+- **GitHub account suspended (2026-12-24, owner is appealing).** Until he says it's back: don't
+  push, poll or fetch, and no second account. Commit locally and send him a bundle
+  (`git bundle create`), which he pulls from his Downloads folder. When it is back, push finished
+  builds only. v117 was the last release published there.
+- **Updates and logs at home (v118):** the app looks for his PC by UDP broadcast on port 28654 and
+  gets `app.apk` or sends its log over TCP. `Downloads\App updates` on the PC, one folder per
+  project. The port, messages and `home-share.ps1` are shared with Fisticuffs and Sunflower Seeds:
+  never change them here alone. At start only the PC is asked; pressing the build number also
+  asks GitHub when there's no PC. The game pack is not offered this way: he picks it by hand.
 - **Auto update (owner, 2026-12-24; he had declined it on the 22nd):** modelled on Fisticuffs.
   *App* = Java, `librexruntime.so`, `librexgpu-xenos.so`, driver hooks: built by GitHub
   (`release-app.yml`, runs `stage1 --app-only` and `stage2 --app-only`) when `stage2/app/build.gradle`

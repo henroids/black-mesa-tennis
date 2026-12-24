@@ -20,8 +20,9 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Sends each finished session's logs to the owner's private log repository on GitHub, so a run
- * can be looked at without a computer. Off until a key is pasted in Settings > Logs: a
+ * Sends each finished session's logs to the owner's PC on the same Wi-Fi (PcShare), or to his
+ * private log repository on GitHub. Both are off until turned on in Settings > Logs. GitHub is
+ * only tried when no PC answers, and needs a
  * fine-grained GitHub key that may write that one repository, kept only in this app's private
  * preferences on this device. Each session goes up once, as
  * logs/<device model>-<session end>.zip; one that fails is tried again next time the
@@ -42,7 +43,11 @@ final class LogUpload {
         return c.getSharedPreferences("log_upload", Context.MODE_PRIVATE);
     }
 
-    static boolean on(Context c) { return !prefs(c).getString("key", "").isEmpty(); }
+    static boolean toGitHub(Context c) { return !prefs(c).getString("key", "").isEmpty(); }
+
+    static boolean toPc(Context c) { return prefs(c).getBoolean("pc", false); }
+
+    static void setToPc(Context c, boolean on) { prefs(c).edit().putBoolean("pc", on).apply(); }
 
     static void setKey(Context c, String key) {
         prefs(c).edit().putString("key", key.trim()).apply();
@@ -51,7 +56,7 @@ final class LogUpload {
     /** Sends the last session if it's finished and wasn't sent yet. again: send it even so. */
     static void send(Context context, boolean again, Report report) {
         Context c = context.getApplicationContext();
-        if (!on(c) || busy) return;
+        if (!toGitHub(c) && !toPc(c) || busy) return;
         File session = new File(GameFiles.logsDir(c), "tabletennis.log");
         long ended = session.lastModified();
         long sent = prefs(c).getLong("sent", 0);
@@ -81,7 +86,7 @@ final class LogUpload {
         return false;
     }
 
-    /** Null when the zip is in the repository, else why not. */
+    /** Null when the zip is on the PC or in the repository, else why not. */
     private static String upload(Context c, String key, long ended, long sent) {
         HttpURLConnection h = null;
         try {
@@ -91,6 +96,12 @@ final class LogUpload {
             String device = Build.MODEL.replaceAll("[^A-Za-z0-9]+", "-").replaceAll("^-|-$", "");
             String name = device + "-"
                     + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date(ended)) + ".zip";
+            PcShare pc = toPc(c) ? PcShare.find() : null;
+            if (pc != null) {
+                pc.sendLog(name, zip.toByteArray());
+                return null;
+            }
+            if (key.isEmpty()) return "no PC found. Is its App updates window open, on the same Wi-Fi?";
             byte[] body = ("{\"message\":\"Table Tennis log " + name + "\",\"content\":\""
                     + Base64.encodeToString(zip.toByteArray(), Base64.NO_WRAP) + "\"}")
                     .getBytes(StandardCharsets.UTF_8);

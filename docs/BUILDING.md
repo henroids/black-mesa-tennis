@@ -71,6 +71,13 @@ bash stage2/tt_android_stage2.sh
 git checkout main && git pull                            # back to the newest build later
 ```
 
+### Updates over your own Wi-Fi
+
+Stage 2 also puts the app in `Downloads\App updates` and opens a window there. While that window
+is open, the app on a device in the same Wi-Fi finds your PC, offers the update, and can send its
+logs there (**Settings → Logs → Send logs to your PC**). Windows asks once for permission to open
+port 28654 to your own network. Close the window on Wi-Fi that isn't yours.
+
 ## Releases (for the repository's owner)
 
 GitHub builds the app without the game (`.github/workflows/release-app.yml`) whenever

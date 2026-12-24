@@ -186,6 +186,27 @@ printf 'build=%s\nabi=%s\nsource=%s\n' "$VERSION" "$PACK_ABI" "$PACK_SOURCE" > "
 echo "  made the game pack ($(du -h "$WORK/TableTennis-game.zip" | cut -f1))"
 
 # ---------------------------------------------------------------- 5
+# Puts the app (never the game pack) where tools/home-share.ps1 offers it to the owner's devices
+# over the Wi-Fi at home, and opens that window. $1: the Windows Downloads folder.
+share_app() {
+  local share="$1/App updates" repo="$KIT2/.."
+  local folder="$share/black-mesa-tennis"
+  mkdir -p "$folder" && cp "$repo/tools/home-share.ps1" "$share/" || return 1
+  printf '@echo off\r\ntitle App updates\r\npowershell -NoProfile -ExecutionPolicy Bypass -File "%%~dp0home-share.ps1"\r\npause\r\n' \
+    > "$share/App updates.cmd"
+  cp "$WORK/TableTennis.apk" "$folder/app.apk.new" && mv -f "$folder/app.apk.new" "$folder/app.apk" || return 1
+  # "What's new": the message of the commit "v<build>: ...". Short, to fit one packet.
+  git -C "$repo" log -1 --format='%s%n%n%b' --grep="^v$VERSION:" | python3 -c 'import hashlib, json, re, sys
+app = open(sys.argv[1], "rb").read()
+notes = re.sub(r"^v\d+: *", "", sys.stdin.read())
+notes = re.sub(r"(?m)^(Co-Authored-By|Claude-Session):.*$", "", notes).strip()[:700]
+print(json.dumps({"build": int(sys.argv[2]), "abi": sys.argv[3], "size": len(app),
+    "sha256": hashlib.sha256(app).hexdigest(), "notes": notes}))' \
+    "$folder/app.apk" "$VERSION" "$PACK_ABI" > "$WORK/update.json" && cp "$WORK/update.json" "$folder/" || return 1
+  # Explorer opens it like a double click. It reports failure even when it worked.
+  (cd "$share" && explorer.exe "$(wslpath -w "$share/App updates.cmd")") || true
+}
+
 step "5/5 Copying the app and the game pack to Windows"
 WINPROFILE=$(cmd.exe /c "echo %USERPROFILE%" 2>/dev/null | tr -d '\r')
 DEST=""
@@ -195,6 +216,8 @@ fi
 package_logs
 if [ -n "$DEST" ] && [ -d "$DEST" ] && cp "$WORK/TableTennis.apk" "$WORK/TableTennis-game.zip" "$DEST/"; then
   echo "  copied to your Windows Downloads folder: TableTennis.apk and TableTennis-game.zip"
+  if share_app "$DEST"; then echo "  your devices can get the update while the App updates window is open"
+  else echo "  WARNING: could not set up Downloads/App updates; install TableTennis.apk by hand"; fi
 else
   echo "  could not find your Downloads folder automatically; run:"
   echo "  cp ~/tt-android/TableTennis.apk ~/tt-android/TableTennis-game.zip /mnt/c/Users/YOURNAME/Downloads/"

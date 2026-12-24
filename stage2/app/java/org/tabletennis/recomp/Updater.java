@@ -30,7 +30,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Updates the app from this project's GitHub releases, which .github/workflows/release-app.yml
+ * Updates the app from the owner's PC on the same Wi-Fi (PcShare; stage 2 puts each build there),
+ * or from this project's GitHub releases, which .github/workflows/release-app.yml
  * makes: tag v&lt;build&gt; with one APK that has nothing of the game in it. Android itself refuses
  * an APK signed with another key. After Fisticuffs (henroids/fisticuffs, Apache-2.0).
  */
@@ -47,14 +48,33 @@ final class Updater {
         String notes;
         /** The game pack it needs, "" when the release doesn't say. */
         String packAbi;
+        private PcShare pc;  // where it comes from; null: from GitHub, at url
         private String url, sha256;
         private long size;
     }
 
     private Updater() {}
 
-    /** The newest release above this build, or null. Not for the main thread. */
-    static Release check(int current) throws IOException {
+    /** The PC's build if it is above this one, or null; its answer is update.json. */
+    static Release onPc(PcShare pc, int current) throws IOException {
+        try {
+            JSONObject info = new JSONObject(pc.answer);
+            if (info.optInt("build") <= current) return null;
+            Release release = new Release();
+            release.build = info.getInt("build");
+            release.size = info.getLong("size");
+            release.sha256 = info.getString("sha256");
+            release.notes = info.optString("notes");
+            release.packAbi = info.optString("abi");
+            release.pc = pc;
+            return release;
+        } catch (JSONException e) {
+            throw new IOException("the PC's answer could not be read");
+        }
+    }
+
+    /** The newest GitHub release above this build, or null. Not for the main thread. */
+    static Release onGitHub(int current) throws IOException {
         HttpURLConnection http = open(RELEASES);
         ByteArrayOutputStream json = new ByteArrayOutputStream();
         try (InputStream in = http.getInputStream()) {
@@ -110,8 +130,8 @@ final class Updater {
         try { digest = MessageDigest.getInstance("SHA-256"); }
         catch (NoSuchAlgorithmException e) { throw new IOException(e); }
         File apk = new File(folder, "TableTennis-" + release.build + ".apk");
-        HttpURLConnection http = open(release.url);
-        try (InputStream in = http.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+        HttpURLConnection http = release.pc == null ? open(release.url) : null;
+        try (InputStream in = http != null ? http.getInputStream() : release.pc.open(); OutputStream out = new FileOutputStream(apk)) {
             byte[] buffer = new byte[1 << 16];
             long done = 0;
             int shown = -1;
@@ -123,7 +143,7 @@ final class Updater {
                 if (now != shown) { shown = now; percent.accept(now); }
             }
         } finally {
-            http.disconnect();
+            if (http != null) http.disconnect();
         }
         StringBuilder sum = new StringBuilder();
         for (byte b : digest.digest()) sum.append(String.format("%02x", b));

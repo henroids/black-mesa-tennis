@@ -395,7 +395,14 @@ public final class LauncherActivity extends Activity {
         settingRow(card, R.drawable.sb_perflog, "Performance log", onOff(settings.perfLog),
                 () -> { settings.perfLog = !settings.perfLog; changed(); });
         settingRow(card, R.drawable.sb_export, "Export logs", "Save a zip on this device", this::exportLogs);
-        settingRow(card, R.drawable.sb_send, "Send logs to GitHub", LogUpload.on(this)
+        settingRow(card, R.drawable.sb_send, "Send logs to your PC", LogUpload.toPc(this)
+                        ? "On: over Wi-Fi, while its App updates window is open" : "Off",
+                () -> {
+                    LogUpload.setToPc(this, !LogUpload.toPc(this));
+                    refresh();
+                    if (LogUpload.toPc(this)) LogUpload.send(this, true, this::say);
+                });
+        settingRow(card, R.drawable.sb_send, "Send logs to GitHub", LogUpload.toGitHub(this)
                 ? "On: each session goes to your private log repository" : "Off: needs a GitHub key", this::logKeyDialog);
     }
 
@@ -557,7 +564,7 @@ public final class LauncherActivity extends Activity {
 
     /** The GitHub key for sending logs: paste, send now, turn off. */
     private void logKeyDialog() {
-        boolean on = LogUpload.on(this);
+        boolean on = LogUpload.toGitHub(this);
         EditText key = new EditText(this);
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         key.setHint(on ? "Key saved. Paste a new one to replace it." : "github_pat_…");
@@ -661,16 +668,23 @@ public final class LauncherActivity extends Activity {
             Updater.Release found = null;
             String result = "";
             try {
-                found = Updater.check(BuildConfig.BUILD);
-                if (found == null) result = "This is the newest build.";
+                PcShare pc = PcShare.find();
+                if (pc != null) {
+                    found = Updater.onPc(pc, BuildConfig.BUILD);
+                    if (found == null) result = "Your PC has nothing newer.";
+                } else if (asked) {  // only then: nobody needs GitHub asked at every start
+                    result = "No PC found on this Wi-Fi. ";
+                    found = Updater.onGitHub(BuildConfig.BUILD);
+                    if (found == null) result += "GitHub has nothing newer.";
+                }
             } catch (Exception e) {
-                result = "Couldn't check for updates: " + e.getMessage();
+                result += "Couldn't check for updates: " + e.getMessage() + ".";
             }
             final Updater.Release release = found;
             final String done = result;
             runOnUiThread(() -> {
                 update = release;
-                if (asked && !done.isEmpty()) say(done);
+                if (asked) say(release != null ? "Build " + release.build + " is ready to install." : done);
                 if (!isDestroyed() && !busy) refresh();
             });
         }, "tt-update-check").start();
