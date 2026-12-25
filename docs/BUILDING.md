@@ -5,23 +5,16 @@ into a **game pack** for **your own** Android devices, and builds the app that u
 this repository contains game code or data; everything game-related is produced on your computer
 from your ISO, and the game pack (`TableTennis-game.zip`) must not be shared.
 
-> **On Windows, the easiest route is `Install-Table-Tennis.cmd`** in the repository root: it does
-> everything below for you (see the README). This page is the manual route and the reference.
+> **New to this? Take [the step-by-step guide](INSTALL.md).** It has the Windows installer, every step with what you should see, and what to do when
+> something goes wrong. This page is the reference for building by hand.
 
 ## 1. Prepare the build computer
 
-### Windows 10/11 (WSL2)
-1. Open **PowerShell as Administrator** and run `wsl --install -d Ubuntu-24.04`.
-2. Reboot. Ubuntu opens and asks for a user name and password (you'll need the password once
-   during stage 1).
-3. Run every command below in the **Ubuntu** window, not in PowerShell. (In PowerShell, type
-   `wsl` first to switch to Ubuntu.)
-
-Windows drives appear under `/mnt/`: `C:\Games\TableTennis.iso` becomes
-`/mnt/c/Games/TableTennis.iso`.
+### Windows (WSL2)
+See [Get the PC ready](INSTALL.md#3-get-the-pc-ready). Windows drives appear under `/mnt/`: `C:\Games\TableTennis.iso` is `/mnt/c/Games/TableTennis.iso`.
 
 ### Ubuntu 24.04 (native)
-Works the same; the files just aren't copied to a Windows Downloads folder automatically. They
+Should work the same, but wasn't tried. The files just aren't copied to a Windows Downloads folder automatically. They
 stay in `~/tt-android/`.
 
 ## 2. Get the repository
@@ -43,7 +36,7 @@ Title ID `545407DF`; it stops early if the ISO isn't supported), extracts the fi
 recompiler needs from it, recompiles the game code and builds the native libraries.
 It takes 1–2 hours. Re-running it is safe; finished steps are skipped.
 
-Everything it creates lives in `~/tt-android/`. Your ISO is only read.
+It needs at least 40 GB free. Everything it creates lives in `~/tt-android/`. Your ISO is only read. `JOBS=2` in front of the command makes it use less memory.
 
 ## 4. Stage 2 (each update)
 
@@ -60,8 +53,9 @@ a clean copy of the SDK sources once.
 
 ## 5. Install
 
-Copy both files to the device and install the APK, then follow
-[Installing and first launch](../README.md#installing-and-first-launch).
+Follow [the guide from step 5 on](INSTALL.md#5-copy-the-files-to-your-device). Prefer the app from
+[Releases](https://github.com/henroids/black-mesa-tennis/releases): your own `TableTennis.apk` works, but has your PC's signature, so Android won't
+install the published updates over it.
 
 ## Going back to an earlier build
 
@@ -87,15 +81,16 @@ commit `v<build>: ...`. It needs the secret `TT_SIGNING_KEY_B64`, once: `tools/c
 puts it on the clipboard. Android only installs updates signed with that same key, so keep
 `~/table-tennis-signing-key.keystore` safe and private.
 
+Publishing takes about 6 to 15 minutes. If the step *Get the tools and sources* takes much longer than 2 minutes, a download hangs: cancel the run and start it again.
+
+## Checking the repository
+
+```bash
+python3 tools/check_repo.py                    # links, unused files, builds that aren't written up; also runs on every push
+python3 tools/log_summary.py <folder with log zips>   # the table of sessions in TESTS.md
+```
+
 ## Troubleshooting
 
-| Problem | What to do |
-|---|---|
-| `wsl` / `bash` commands do nothing in PowerShell | Open the **Ubuntu** app (or type `wsl` first). |
-| Stage 1 stops at the ISO check | The ISO isn't the supported USA/Europe retail release, or the file is damaged. Make a fresh image of your disc. |
-| `ISO not found` | Check the path: forward slashes, `/mnt/c/...`, and keep the quotes if it has spaces. |
-| A stage fails | It prints `FAILED:` and the log file. Open an issue and attach `~/tt-android/tt-stage1-logs.zip` or `tt-stage2-logs.zip` (logs only, no game files). |
-| The game starts with the system driver after a crash | The launcher falls back to the system driver if the last session with a custom driver didn't close cleanly. Select your driver again. |
-| The game crashes or freezes at the first serve, or runs very slowly | Check **Settings → GPU driver** on the start screen. On Snapdragon 8 Gen 2 devices use a Turnip Gen8 build (V38/V39); on other chips (e.g. the Retroid Pocket Duo) use **System**. |
-| You can't adjust your serve to one side, or aiming is weak one way | The stick isn't reaching its full range. Calibrate the sticks in the device's own settings (e.g. Handheld Settings on Retroid devices) |
-| Something looks wrong in game | Start screen → **Settings → Graphics → Hidden passes: Drawn** and compare; then report it with a screenshot (L3 + R3) and the exported logs. |
+See [When something goes wrong](INSTALL.md#when-something-goes-wrong). A stage that fails prints `FAILED:` and leaves `~/tt-android/tt-stage1-logs.zip` or `tt-stage2-logs.zip`:
+build logs only, no game files.

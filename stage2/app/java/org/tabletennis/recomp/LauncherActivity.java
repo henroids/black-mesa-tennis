@@ -411,7 +411,29 @@ public final class LauncherActivity extends Activity {
                         ? "Check for updates" : "Update to build " + update.build,
                 updateProgress != null ? updateProgress : "This is build " + BuildConfig.BUILD,
                 () -> { if (update == null) checkForUpdate(true); else installUpdate(); });
+        settingRow(card, R.drawable.sb_app, "About", "Credits and licences", this::aboutDialog);
         settingRow(card, R.drawable.sb_quit, "Quit", "Close the app", this::quitApp);
+    }
+
+    private void aboutDialog() {
+        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("About")
+                .setMessage("Black Mesa Tennis, build " + BuildConfig.BUILD + ". An unofficial fan project, not "
+                        + "affiliated with or endorsed by Rockstar Games, Take-Two Interactive or Microsoft. "
+                        + "It comes without the game. The code was written by Claude, Anthropic's AI.\n\n"
+                        + "Built on:\n"
+                        + "Table-Tennis-Rockstar-PC by davidptrssvea (MIT)\n"
+                        + "ReXGlue SDK by Tom Clay, with parts of Xenia (BSD-3-Clause)\n"
+                        + "MCLA Android port by gabrielbskk (GPL-3.0)\n"
+                        + "libadrenotools by bylaws (BSD-2-Clause)\n"
+                        + "SDL3 (zlib)\n"
+                        + "Sunflower Seeds Native (GPL-3.0) and Fisticuffs (Apache-2.0) by henroids\n"
+                        + "Fonts: Silkscreen, VT323, Space Grotesk (SIL OFL)\n\n"
+                        + "This app is under the GPL-3.0. Source code and licence texts: "
+                        + "github.com/henroids/black-mesa-tennis")
+                .setPositiveButton("Close", null);
+        b.setOnDismissListener(d -> hideSystemBars());
+        b.show();
     }
 
     /** One row: a bulb icon, the title and its value; pressing it runs the action. */

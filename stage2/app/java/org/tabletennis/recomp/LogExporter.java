@@ -48,7 +48,7 @@ final class LogExporter {
                 File[] files = dir.listFiles(File::isFile);
                 if (files == null) continue;
                 for (File f : files) {
-                    if (upload && f.getName().contains("hotcode")) continue;
+                    if (f.getName().contains("hotcode")) continue;  // machine code of the game
                     addFile(zip, dir.getParentFile().getName() + "_" + f.getName(), f);
                     count++;
                 }
@@ -57,8 +57,8 @@ final class LogExporter {
                     File[] inner = d.listFiles(File::isFile);
                     if (inner == null) continue;
                     for (File f : inner) {
-                        if (upload && (f.lastModified() <= uploadedUntil
-                                || f.getName().contains("hotcode"))) continue;
+                        if (f.getName().contains("hotcode")
+                                || upload && f.lastModified() <= uploadedUntil) continue;
                         addFile(zip, d.getName() + "/" + f.getName(), f);
                         count++;
                     }

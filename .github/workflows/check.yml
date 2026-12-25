@@ -1,0 +1,15 @@
+# Unused code and files, broken links and builds that aren't written up (tools/check_repo.py).
+name: Check
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  clean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check_repo.py

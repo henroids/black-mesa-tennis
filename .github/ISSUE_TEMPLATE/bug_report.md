@@ -5,14 +5,17 @@ about: Something doesn't work or looks wrong
 
 **What happened** (and what you expected):
 
-**Where** (venue, characters, game mode, or build stage):
+**Where** (venue, players, game mode; or the step of the build):
 
-**Device and GPU driver** (e.g. AYN Thor, Turnip Gen8 V38):
+**Device, GPU driver and build** (e.g. AYN Thor, Turnip Gen8 V39, build 121):
 
-**Screenshot** (in game: press L3 + R3):
+**Settings you changed:**
 
-**Logs:** on the start screen set *Settings → Logs → Performance log: On*, reproduce the problem, then
-*Export logs* and attach the zip. For build problems attach `~/tt-android/tt-stage1-logs.zip`
-or `tt-stage2-logs.zip`.
+**Does it also happen with *Settings › Graphics › Hidden passes: Drawn*?**
 
-> Please don't attach or link ISOs, APKs or any other game files.
+**Screenshot** (in the game: press L3 + R3):
+
+**Logs:** leave *Settings › Logs › Performance log* **Off**, make the problem happen again, then *Export logs* and attach the
+zip. For build problems attach `~/tt-android/tt-stage1-logs.zip` or `tt-stage2-logs.zip`.
+
+> Please don't attach or link disc images, game packs, a file named `hotcode.txt`, or any other game files.

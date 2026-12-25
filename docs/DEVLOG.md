@@ -22,8 +22,8 @@ Short names used throughout:
 - **CP**: the emulated Xbox 360 command processor, the thread that turns the game's
   graphics commands into Vulkan work.
 - **KGSL**: the Qualcomm kernel graphics driver underneath Vulkan on Android.
-- **F1–F18**: the permanent fixes in `stage2/native/patch_sdk_vulkan_fixes.py`, where each
-  one is described at the top of the file.
+- **F1–F22**: the fixes in `stage2/native/patch_sdk_vulkan_fixes.py`, where each
+  one is described at the top of the file (F20 and F21 are gone).
 - **Resolve**: the Xbox 360 copying a finished image (colour or depth) out of its video memory
   so the game can use it as a texture, e.g. for shadows, blur and bloom.
 - **Render pass**: a stretch of drawing into the same images. Starting and ending one is
@@ -440,14 +440,60 @@ went from ~45 to ~35 FPS).
   Wait). The game is now always capped at 60.
 - **v104** adds a log line for any shader build, pipeline creation or controller rumble call
   that takes 15 ms or more, to find the first-serve stutter.
-- **v115, v117 (dropped):** a change from Henry's Fight Night port, Fisticuffs. The
-  SDK uploads nearly everything again every frame; with this, only what changed. v115 had it always
-  on, but Fisticuffs then showed a damaged texture and crackling sound on the Duo, so since v117
-  it was a Test option that is off. Taken out in v120: Fisticuffs has a safer one that keeps no
-  textures.
-- **v120:** the profiler was on by default, and on the Duo its own thread took 47% of a core in
-  matches (17% of the app's whole load). It hid under the name `SDLThread`. The Performance log is
-  off by default now, and the higher thread priorities no longer depend on it.
+
+---
+
+## Phase 11: a new start screen, updates and the Duo (v109–v121)
+
+All tests in this phase were on the Retroid Pocket Duo (system driver, 720p, anti-aliasing off). The Thor hasn't
+played a build after v108 yet.
+
+**v109: a new start screen,** after Henry's Sunflower Seeds Native, and logs that can be sent to a private repository from the app.
+
+**v110: a new frame counter,** in the same look. Henry picked it from drawings. Whole numbers, mint from 55, amber from 30, red below.
+
+**v111: "Settings" was cut off** on the start screen: fixed. Henry also reported that he could hardly aim his serve to the
+left or right on the Duo. The code for controllers looked right, so this build only recorded what the stick sends.
+
+**v112:** logs go to this project's own private repository. They had gone to that of Sunflower Seeds, which Henry didn't want.
+- *Logs:* the left stick stopped at 75–79% to the left and 92–95% to the right. The game got exactly that.
+
+**v113: a correction in the app.** On the Duo's own controller, 72% of the way counted as full.
+
+**v114: the correction taken out again.** Henry calibrated the sticks on the device itself, and the next log showed
+the full range. He didn't want the sticks more sensitive in rallies.
+- *Lesson:* calibrate first when aiming is weak or one-sided.
+
+**v115: upload memory again only after it changed (F21),** from Henry's Fight Night port, Fisticuffs. The SDK forgets after every
+frame what the graphics chip already has, so 369 pieces (6.6 MB) a frame were uploaded again.
+- *Withdrawn before any result:* in Fisticuffs the same change gave an orange head and crackling sound on the Duo.
+
+**v116: the app updates itself.** It was split into the app, which GitHub builds and which has nothing of the game, and the game pack,
+which only Henry's PC makes. MCLA's repository had disappeared, so the parts used are in `third_party/mcla` now.
+- *Result:* runs on the Duo.
+
+**v117:** the build number is on the start screen, and a press on it looks for updates. The first published release. F21 came
+back as a test that was off; nobody measured it.
+
+**v118–v119 (never published):** updates and logs over the home Wi-Fi, made while GitHub had suspended Henry's account by mistake.
+It was cleared within hours. The Wi-Fi way stayed as a backup.
+- *Tested:* both ends against each other on Linux. Not on Windows or a device.
+
+**v120: less load.** The profiler was on by default, and on the Duo its own thread took 47% of a core in matches (17% of
+the app's load). It hid under the name `SDLThread`. The Performance log is off by default now, and higher priorities for the
+sound and graphics threads no longer depend on it. F21 taken out; logs are only sent when the button is pressed.
+- *Result:* the middle of the frame rate in minutes 1 to 5 went from 49.8–51.2 to **59.2 FPS**.
+- *Careful:* a different match, and the screen was at 60 Hz this time (before: unknown). Two short sessions on v108 had also
+  reached 58–60 ([all sessions](TESTS.md#all-sessions)).
+
+**v121: a switch for less copying (F22).** The newer version from Fisticuffs: only shapes stay with the graphics chip, never
+textures. It is off, and is switched in the game's Back menu, so that both ways can be compared in one match. It waits while the
+game loads, compares samples, and stops itself after one missed change. The log now also has the load, the temperature
+and the screen's refresh rate without the Performance log.
+- *Tested before the upload:* the changed part ran against a made-up game with 20,000 random frames, and found a change that
+  was hidden from it on purpose.
+- *What to look for:* missing, frozen or wrongly coloured shapes; crackling; the frame rate and load with it off, on, and off again.
+- *Result:* not tested on a device yet.
 
 ---
 
@@ -476,11 +522,6 @@ went from ~45 to ~35 FPS).
 
 ## Where it stands
 
-Rallies run at a steady **60 FPS on the AYN Thor** (720p, FXAA, Turnip Gen8 V39) with the
-graphics chip ~82% busy, and at ~60 FPS on the Sony Xperia 1 V. The Retroid Pocket Duo plays at
-~50–53 FPS in matches on its system driver (an 18-minute session on v108).
-
-The remaining GPU time is spread across the emulator's per-draw work: pixels are only ~20–25% of
-it and the image copies ~8%. Lowering it much further would need a renderer of its own that
-replaces the Xbox 360 GPU emulation, as the NFS Carbon Android port did; that would be several
-weeks of test builds. See HANDOFF.md sections 6–7.
+Rallies run at a steady **60 FPS on the AYN Thor** (v102, 720p, FXAA, Turnip Gen8 V39) with the graphics chip ~82% busy, and at
+~60 FPS on the Sony Xperia 1 V (v89). The Retroid Pocket Duo averaged 58.8 FPS in a five-minute session on its system driver (v120). All numbers are in
+[TESTS.md](TESTS.md); what is left to try is in [PERFORMANCE.md](PERFORMANCE.md#what-is-left).

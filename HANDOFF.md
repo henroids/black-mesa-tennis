@@ -1,8 +1,22 @@
 # Hand-off: Table Tennis Android port (black-mesa-tennis)
 
-This is a briefing for an AI assistant (or developer) picking up this project. It covers
-the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-25 (build **v114**; v116 and v117 on test in branch `updates`).
+A briefing for the next chat (or developer), so that Henry, the owner, doesn't have to explain anything twice. Last updated 2026-12-25.
+
+## State today
+
+| | |
+|---|---|
+| **Newest release** | **v121**, 2026-12-25, from the branch `updates` |
+| **`main`** | v114, one app with the game in it. The README, guide and installer on `updates` need the app/pack split, so **the guide is only right once `updates` is merged into `main`** (the installer and `git clone` use `main`) |
+| **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 58.8 on average (v120) |
+| **Waits for a test** | v121's switch *Test: less copying* on the Duo: off, on, off in one match, a second venue. Then v120 or newer on the Thor, which last ran v108 and needs the app and the pack installed by hand once |
+| **Waits for the owner** | Making `updates` the main version, after those tests. Deleting the branches `copilot`, `menu` and `speed` (he agreed on 2026-12-25; the assistant's connection isn't allowed to: he does it on GitHub's branches page). `renderer` stays |
+| **In the code, not released** | An About row with the credits, and log exports without `hotcode.txt`. They go out with the next build |
+| **Next app change** | Give the workflow's steps a `timeout-minutes` (a download hung for 17 minutes on 2026-12-25) |
+
+**Where things are written:** results in [docs/TESTS.md](docs/TESTS.md), changes and log lines in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), costs and ideas in
+[docs/PERFORMANCE.md](docs/PERFORMANCE.md), other projects in [docs/RESEARCH.md](docs/RESEARCH.md), the story in [docs/DEVLOG.md](docs/DEVLOG.md). This file has the
+rules, the technical detail of every build, and the open work. `tools/check_repo.py` stops a push that forgets one of them.
 
 ---
 
@@ -11,14 +25,10 @@ test showed, and where things stand now. Last updated 2026-12-25 (build **v114**
 - **Goal:** a native Android ARM64 APK of *Rockstar Games presents Table Tennis* (Xbox 360)
   that runs at a **steady 60 FPS during gameplay** on an **AYN Thor**
   (Snapdragon 8 Gen 2, **Adreno 740**, Android 13, KGSL kernel driver).
-- **Current result (v108):** **steady 60 FPS in rallies** on the Thor (720p, FXAA, 60 FPS cap,
-  Turnip Gen8 V39, Hidden passes Skipped), graphics chip ~82% busy at 680 MHz, app CPU ~150% of
-  a core. Also ~60 FPS on a Sony Xperia 1 V; ~50–53 FPS on a Retroid Pocket Duo (Adreno 722,
-  system driver). See section 6.
 - **Legal/data rules (important):**
   - The repo must never contain game code or data: no ISO, XEX, RPF, generated recompiled
-    sources, APKs or `.so` files. `.gitignore` blocks these. The owner builds locally from his
-    own disc image.
+    sources, APKs or `.so` files. `.gitignore` blocks these. The game pack is only built on the owner's PC
+    and never published.
   - Don't ask the owner to upload the APK or generated code. He shares **logs only**
     (an in-app "Export logs" zip).
 - **Owner preferences:** the in-game FPS counter's design was approved by the owner from
@@ -27,21 +37,8 @@ test showed, and where things stand now. Last updated 2026-12-25 (build **v114**
 
 ## 2. Repositories and references
 
-| What | Link | How it's used |
-|---|---|---|
-| **This project** (public) | https://github.com/henroids/black-mesa-tennis | Build scripts, SDK patches, Android app. GPL-3.0. |
-| PC static recomp (base) | https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC | The recompiled-game project this port is built from (MIT). `stage1/overlay/project/*`, `native/main.cpp`, `tabletennis_app.h`, `CMakeLists.txt` adapted from it. |
-| ReXGlue SDK v0.10.0 | https://github.com/rexglue/rexglue-sdk (release zip `rexglue-sdk-0.10.0-linux-amd64.zip`) | Static recompiler + runtime (Xenia-derived: Xenos GPU emulation on Vulkan, kernel HLE). Patched at build time by `stage2/native/patch_sdk_vulkan_fixes.py`. Upstream issues referenced: **#441, #456, #507**. |
-| MCLA Android port (template) | https://github.com/gabrielbskk/mcla-recomp-android-g | Android build layout, SDL activity, custom GPU driver loader (`android_gpu_driver.cpp`). GPL-3.0, hence this repo's license. |
-| libadrenotools | https://github.com/bylaws/libadrenotools | Loads custom Vulkan drivers (Turnip) on Adreno. |
-| Turnip drivers tested | https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases | Gen8 V37 / V38 / V39 builds (Mesa 26.3/27.0). V39 used from v84 on. On the Retroid Pocket Duo (Adreno 722) the owner also tried Turnip-Duo v5.1 and mrpurple T30. |
-| Xenia Canary (consulted) | — | Has only one Table Tennis patch (title 545407DF, disables light shafts as a crash fix); not needed here. |
-| Naruto: Rise of a Ninja / The Broken Bond recomps (consulted) | https://github.com/jorjbarbosa/naruto-rise-recomp, https://github.com/jorjbarbosa/broken-bond-recomp | Same SDK. Took one setting from their SDK patches: `execute_unclipped_draw_vs_on_cpu=true` (v74 test). Their **native renderer** (hooks the game's D3D calls, draws with Vulkan directly, shaders pre-translated by XenosRecomp, no Xenos emulation) is the realistic route to 60 FPS, but it's ~50k lines, game-specific (hundreds of hooked addresses) and PC-only; porting it to Table Tennis (RAGE engine) and Android would be a multi-month project. Not started. |
-| MCLA Android port, newer version (consulted 2026-11-05) | https://github.com/gabrielbskk/mcla-recomp-android-g (`config/render_perf.toml`, `src/render_perf.cpp`) | Has the same GPU-wait spin fix as our v76 test (`mcla_fence_spin`, from LARecomp: skips the 32 `mr r31,r31` no-ops in the fence poll and uses the CPU `yield` hint). Theirs is tuned for speed (core stays busy); ours sleeps 100 µs, tuned for lower load. Also single-tile rendering (we already do this via the MSAA override) and RAGE developer switches (no shadows / blur: changes the look, not used). |
-| Table-Tennis-Rockstar-PC v1.0.6–v1.1.2 (2026-11-02) | CHANGELOG.md | Frame-pacing rework: one limiter at the start of the guest Swap with absolute deadlines, late-frame recovery. Smoothness, not load or FPS. Candidate to port later. |
-| rac-rs (consulted) | https://github.com/AsobiCodes/rac-rs | PS2 Ratchet & Clank port in Rust; nothing applicable (its PGO targets CPU time; this port is GPU-bound). |
-| **NFS Carbon recomp for Android** (consulted, v84) | https://github.com/Sampreeth004/nfs-carbon-recomp | Same SDK (v0.10.0), Adreno/Turnip. Went from 20–40 to ~60 FPS (GPU 34–49 ms → ~8 ms per frame) by replacing the SDK's Xenos emulation with **its own renderer plugin** (`renderer/`, ~9,000 lines, loaded through the SDK's `gpu_plugin` seam): reads the PM4 ring itself, translates Xenos microcode → GLSL → SPIR-V at run time (disk cache), real Vulkan images per render target instead of EDRAM emulation, resolves as image copies, persistent vertex arena, pass render area cropped to what is used. No game-side hooks. `CHANGELOG.md` and `docs/frame-census.md` are the write-up. **No licence file: ideas only, no code copied.** Its `patches/rexglue-android.patch` also carries the 'uploads before the pass' and 'cropped pass area' ideas for the Xenos backend (tests T1/T3 here are written independently). |
-| **NFS Most Wanted for Switch / Android** (consulted, v84) | https://github.com/codepdbh/nfsmw-android | GPL-3.0 (same licence as this repo). Same SDK. 1–3 FPS with the emulated GPU → 30+ on a Switch 1 with a native renderer that reads the PM4 ring (27k lines, shaders pre-translated with XenosRecomp, needs ~21 game hooks). `docs/performance-history.md`, `docs/native-renderer.md`, `docs/porting-another-game.md` explain what paid off. |
+What the port is built from is in [NOTICE.md](NOTICE.md), and what was only read in [docs/RESEARCH.md](docs/RESEARCH.md). Sister projects of the same owner: `henroids/fisticuffs` (Apache-2.0)
+and `henroids/sunflower-seeds-native` (GPL-3.0). Logs arrive in the private `henroids/black-mesa-tennis-logs`, folder `logs/`. Never quote or commit those logs, only numbers from them.
 
 ## 3. Build and delivery workflow
 
@@ -51,8 +48,8 @@ test showed, and where things stand now. Last updated 2026-12-25 (build **v114**
   It writes into `~/tt-android/`.
 - **Stage 2** (every update):
   `cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh`
-  This applies the SDK patches, the game MSAA patch and the profiler, builds the APK and
-  copies `TableTennis.apk` to the Windows Downloads folder.
+  This applies the SDK patches, the game MSAA patch and the profiler, builds the app and the game
+  pack and copies both to the Windows Downloads folder. Only needed when the pack has to change.
 - **SDK sources are fresh every build (since v56).** Stage 2 keeps a clean copy of the SDK
   (`~/tt-android/rexglue-sdk-base`: tag v0.10.0 + Stage 1's Android patches, made once),
   copies its `src/` and `include/` to a staging folder, runs `patch_sdk_vulkan_fixes.py` on
@@ -64,10 +61,10 @@ test showed, and where things stand now. Last updated 2026-12-25 (build **v114**
   for that version (found by its commit message `v61: ...`); `git checkout main && git pull`
   returns to the newest (older builds don't contain the script). Then build as usual. Builds from **v56** on rebuild cleanly (fresh SDK
   sources); ≤ v55 expected an SDK patched in place, so re-run stage 1 first for those.
-  (Git tags can't be pushed from the assistant's environment, hence the script.)
+  (The assistant's environment can't push tags or delete branches, hence the script.)
 
 ### Branches
-- **`main`** is the only branch. The earlier `copilot` branch was merged and removed.
+`main` is the version Henry has accepted. `updates` is where builds are tested. `renderer` is a parked experiment with its own `RENDERER.md`. New work goes to `updates`; it becomes `main` when he says so.
 
 ### Repo layout
 ```
@@ -75,7 +72,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19 + diagnostics D1–D5 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19, test F22, diagnostics D1–D5 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -96,27 +93,8 @@ docs/BUILDING.md        user-facing build guide + troubleshooting
 
 ## 4. Diagnostics built in (how to read the logs)
 
-The owner exports a zip from the launcher. Key files:
-
-- `game_sessions.txt`: one line per launch with **every setting**, including the driver.
-- `game_tabletennis.log`: runtime log. `GAME FPS: x (avg, worst) [session m:ss]` every ~2 s,
-  "FPS drop" and "frame spike" lines, `tt: env TT_*` lines.
-- `game_profile.txt` (rewritten every 10 s; previous runs kept in `runs/`):
-  - session settings; frame pacing (guest vblanks/s, game frames/s, CP wait-for-memory);
-    GPU work per frame (draws, resolves, texture loads/KB, uploads/KB); texture loads per
-    frame (asked / skipped because unchanged / GPU-written / MB hashed); whole-session
-    frame-time histogram
-  - busy threads, and per-thread SELF / GUEST / INCLUSIVE samples (`sub_XXXXXXXX`)
-- `game_hotcode.txt`: guest machine code of the hottest functions (once, at 60 s).
-- `game_cpu_threads.txt`: per-thread CPU %, CPU clocks, temperatures, **GPU busy % and clock**
-  (kgsl; Thor at v104: ~82% @ 680 MHz in rallies; not readable on the Xperia 1 V or the Retroid
-  Pocket Duo), and whole-app CPU % per sample. Archived per run in `runs/` since v86, so tests
-  can be compared for load, not just FPS. With the game capped at 60, compare **busy % × clock**.
-- `game_profile.txt` also has, since v84–v94: render passes per frame, uploads moved by F15,
-  F16 resolves skipped, F17 colour resolves copied (of all colour resolves), F18 depth resolves.
-- `game_tabletennis.log`, since v104: `tt-slow: <step> took N ms` for any pipeline creation,
-  shader translation or controller rumble call of 15 ms or more (D5).
-- `syms/`: symbol lists for host offsets.
+The files and log lines are explained in [What the logs say](docs/HOW_IT_WORKS.md#what-the-logs-say). With the game at its limit of 60, compare **graphics chip busy % × clock** and the app's CPU %, not FPS.
+`python3 tools/log_summary.py <folder>` makes the table of sessions. GAME FPS lines are there even with the Performance log off.
 
 Env switches the native side still reads: `TT_PROFILE=<dir>` (launcher, Performance log),
 `TT_SETTINGS` (launcher, for the logs), `TT_DRAW_ALL_PASSES` (launcher, Hidden passes → Drawn:
@@ -225,7 +203,6 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v119** (never published) | GitHub first again; the Wi-Fi way only as a backup. | Compiles; Wi-Fi part not tried on Windows or a device with this app |
 | **v120** (branch `updates`) | Chosen by the owner from `Ideas from Fisticuffs` (2026-12-25): logs are sent only when he presses **Send logs**; Performance log off by default (new pref key, so it is off once for everyone); `ThreadPriority.java` raises thread priorities in every session (was in `ThreadMonitor`, so only with the log on); F21 removed. **The unnamed profiler thread shows as `SDLThread`** (the busier one of the two): 47% of a core of 272% on the Duo. Name it (`pthread_setname_np` in `tt_profiler.cpp`) the next time a new game pack is needed anyway. | Before (Duo, profiler on): median 50.7 FPS, app CPU 272% of a core, ~82 °C after 15 min. **Duo, 2026-12-25 (system driver, 720p, 5 min): median 59.2 FPS in minutes 1–5** (lowest 52.2, typical longest frame 21 ms), against 49.8–51.2 (43.2–45.7, 29–30 ms) for the same minutes on 2026-12-23. Different matches; the screen was at 60 Hz this time, before that unknown (owner). Write the real refresh rate into `sessions.txt` with the next app change. **Numbers taken with the Performance log on are too low on weak devices** |
 | **v121** (branch `updates`) | **F22, a test that is off by default**: Fisticuffs' `refresh-when-needed.patch`, adapted: vertices and indices stay in the GPU buffer from frame to frame until the game changes them; never textures. Switch: Back button in the game › "Test: less copying", takes effect at once and is remembered (pref `test_f22`). It waits until 300 frames after physical memory was last taken, freed or reprotected ("On, waiting"), and compares 32 pages a frame with what was uploaded; one missed write ends it for the session ("Stopped itself", `tt-watch: a write to ... was missed`). The switch is a pair of atomics in `android_gpu_driver.cpp`, so no new game pack. `tt-watch: less copying on/off: shapes kept in N of M frames, X uploads per frame` every 600 frames and at each switch. Also new: `load.txt` (every 30 s and at each switch: app and graphics-thread load, temperature, real refresh rate, the switch), written without the Performance log. Checked off the device: `shared_memory.cpp` run against a simulated game (writes, GPU writes, switching, a missed write). | Waiting for the owner: Duo, one match off / on / off, a second venue; then the Thor. Default only if picture and sound are right on both and the frame rate or load gains; otherwise remove it |
-| *Next* | If needed: textures-in-use (needs plug-in function names in the profile), core affinity. Idea 6 doesn't apply, except Turnip `noearlypreamble` as its own test | — |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -259,28 +236,7 @@ narrower condition). For anything else, `bash tools/use_version.sh <n>` builds a
 
 ## 6. Current understanding of the bottleneck
 
-State at v108, AYN Thor (Adreno 740, Turnip Gen8 V39), rallies at 720p, FXAA, 60 FPS cap:
-
-- **60 FPS with headroom**: kgsl reports the GPU ~82% busy at 680 MHz (it was 99% at ~45 FPS
-  before v84). App CPU ~150% of a core.
-- **Where the remaining GPU time goes** (v97–v100, as busy % × clock): pixels ~20–25%, resolve
-  image copies ~8%, the rest a fixed cost per draw/pass (~660–780 draws, ~67 render passes,
-  ~114 barriers, ~170 pipeline binds, ~1,000 descriptor-set binds per frame). Vertices are few
-  (~350,000 per frame).
-- **No resolve goes through guest memory any more** (F17/F18): 26 colour and 2 depth resolves per
-  frame are direct copies; GPU-written texture loads are 0 per frame.
-- Uploads: ~6–7 MB per frame, ~80% of it unchanged bytes, but every way of avoiding the copy
-  (hashing, finer memory watch) cost more than it saved (v95).
-- CPU: not a concern on the Thor. The game's GPU-fence spin is a sleep, texture hashing ~3 MB per
-  frame, the emulator's GPU thread ~35% of a core.
-- Presentation: since F8/F14 the screen shows every game frame.
-
-**Other devices:** Xperia 1 V (same chip): ~60 FPS, keeps it while throttling. Retroid Pocket
-Duo (Adreno 722, system driver, AA Off): ~50–53 FPS in matches (18-minute session on v108: 53.7
-average incl. menus, 51% of the time ~60, 44% ~45, 5% ~30; 10 stalls ≥ 80 ms; 0 slow pipeline
-creations; GPU-command thread 86% of a core, CPU ~61–65 °C), app CPU ~200–280% of a
-core (its 40 FPS mode ran matches at ~22 FPS; the option was removed in v108); first-serve stutter fixed by F19 apart from the game's own match loading; occasional black
-screen between menus (open).
+See [docs/PERFORMANCE.md](docs/PERFORMANCE.md): on the Thor the fixed price of each draw on the graphics chip, on the Duo most likely the `GPU Commands` thread.
 
 ### What the v84 review added
 
@@ -308,26 +264,21 @@ screen between menus (open).
 
 ## 7. Suggested next steps
 
-The owner considers the Thor work finished (60 FPS reached). Open items, in order:
+In this order:
 
-1. **Retroid Pocket Duo:** the occasional black screen as the main menu appears (game stops
-   presenting; needs a capture that waits ~15 s); whether its limit is the GPU or the emulator's
-   GPU-command thread (83% of a core there vs ~35% on the Thor). The first-serve stutter was
-   pipeline creation (fixed by F19) plus the game's own match loading (also on the Thor). If Turnip on Adreno 722 matters, re-add
-   v103's test (F17 / F17-4x / F18 switches) to find which one faults.
-2. **Flicker when the game is interrupted** (rotation, notification shade, other apps): owner says
-   it doesn't affect play. Probably swapchain recreation; capture logs right after it happens.
-3. **Lower load further on the Xenos backend:** little left (section 6). Candidates: ADPF
-   performance hints (lets Android lower clocks when frames are easy; the NFS Carbon port uses
-   it); upstream fix `cf75b896` (vertex buffers at an unchanged address are never re-requested
-   in v0.10.0).
+1. **v121's test** (see the top). Make F22 the default only if picture and sound are right on the Duo and the Thor and the frame rate or load gains; otherwise take it out.
+2. **More from Fisticuffs, if still needed:** checking only the textures in use (first put the graphics library's function names into the profile), the graphics thread on the fastest core.
+   Turnip on the Duo with `IR3_SHADER_DEBUG=noearlypreamble` would be a test of its own.
+3. **Duo: black screen** now and then as the main menu should come. The game stops presenting; needs a log where he waits about 15 seconds on the black screen.
+   Then **flicker** after turning the device or switching apps, which he says doesn't matter in play.
 4. **Started on branch `renderer`** (see `RENDERER.md` there; separate test app, main untouched).
    **An own PM4-level renderer** (the NFS Carbon route) is the proven way to large further gains
    on this SDK: no game hooks, ~9–10k lines, replaces `rexgpu-xenos` through the `gpu_plugin`
    seam, Xenos backend kept as a fallback. Several weeks of test builds, since nothing can be run
    without the owner's devices. A high-level renderer like the Naruto recomps' (hooking the
    game's D3D calls) would be multi-month.
-5. Re-check the visual-risk table whenever a new venue, character or mode looks wrong:
+5. When a new game pack is needed anyway: name the profiler's thread (`pthread_setname_np` in `tt_profiler.cpp`).
+6. Re-check the visual-risk table whenever a new venue, character or mode looks wrong:
    Hidden passes → Drawn.
 
 ### Pinned / decided
@@ -360,9 +311,13 @@ The owner considers the Thor work finished (60 FPS reached). Open items, in orde
 
 ## 8. Communication notes for the owner
 
-- **Public-facing docs:** README.md is written for other people building the port for their own
-  device: no game files, own legally obtained ISO only, never share the APK. Keep its
-  settings guide and FPS numbers current when results change.
+- **He isn't a programmer.** Plain language, numbered steps, one command. No asking for permission between test rounds. Logs sent without a comment mean that it looked fine.
+- **Every number comes with device, driver, settings and build** (owner).
+- **Never trade looks for speed,** and make what could change the picture switchable (owner).
+- **A fix that helps one device and hurts another goes on that device only** (owner).
+- **"Hidden passes" keeps its name,** the app is called "Rockstar Table Tennis" on the device, and the README doesn't describe the menu's design (owner).
+- **Public pages:** for other people with their own copy of the game. No game files, never a place to get them. The format of `docs/INSTALL.md` is the one he wants in all his projects:
+  keep its order and its tables.
 
 - **Small wins count (owner, 2026-11-01).** Big jumps are unlikely now; several +0.5–1 FPS
   changes add up. Re-testing earlier ideas is welcome, since results change as other
@@ -376,10 +331,10 @@ The owner considers the Thor work finished (60 FPS reached). Open items, in orde
   env switches, launcher rows and counters in the same build that reports the result. Keep only
   fixes that measurably help and the diagnostics we actually read. Don't let dead code pile up.
 
-- Give one command per build (`git pull && bash stage2/tt_android_stage2.sh`) and a short,
-  concrete test: which launcher settings, ~2 minutes of rallies, export logs, report the FPS.
+- Per build a short, concrete test: which settings, about 2 minutes of rallies, then **Send logs**. App builds reach him as an update; only a new pack needs the command
+  `cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh`.
 - Baseline settings for comparisons: **GPU driver Turnip Gen8 V39 (Thor) / System (Retroid
-  Pocket Duo), 720p, FXAA, Hidden passes Skipped, Performance log On** (60 FPS cap and Shaders
+  Pocket Duo), 720p, FXAA (Duo: Off), Hidden passes Skipped, Performance log Off, screen at 60 Hz** (60 FPS cap and Shaders
   Wait are fixed since v108).
   At a capped 60 FPS compare GPU busy % × clock and app CPU %, not FPS. (Game MSAA is always off since v59.) Retired
   options are still env toggles natively (TU_DEBUG, TT_FRAMES_IN_FLIGHT, TT_UI_HZ, ...) but

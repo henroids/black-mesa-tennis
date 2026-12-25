@@ -1,4 +1,4 @@
-Stage 1 - one-time setup (see ../README.md and ../docs/BUILDING.md)
+Stage 1 - one-time setup (see ../docs/INSTALL.md and ../docs/BUILDING.md)
 ====================================================================
 In the Ubuntu (WSL) window, with your own retail ISO:
 

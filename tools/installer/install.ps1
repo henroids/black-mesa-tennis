@@ -337,7 +337,7 @@ $form.Add_FormClosing({ if ($script:job) { Stop-Job $script:job -ErrorAction Sil
 $script:selected = $(if ($script:ubuntu) { if ($script:iso) { 1 } else { 0 } } else { 0 })
 Say $(if (-not $script:ubuntu) { 'Ubuntu (WSL) is needed to build. Select "Install Ubuntu (WSL)".' }
       elseif (-not $script:iso) { 'Choose your own Table Tennis ISO (USA or Europe retail). No game files are included.' }
-      else { 'Ready. Select "Build APK". Don''t share the APK: it contains data from your copy of the game.' })
+      else { 'Ready. Select "Build APK". Don''t share the game pack it makes: it contains data from your copy of the game.' })
 Render
 $clockTimer = New-Object System.Windows.Forms.Timer
 $clockTimer.Interval = 15000
