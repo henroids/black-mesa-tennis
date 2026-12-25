@@ -443,7 +443,7 @@ went from ~45 to ~35 FPS).
 
 ---
 
-## Phase 11: a new start screen, updates and the Duo (v109–v121)
+## Phase 11: a new start screen, updates and the Duo (v109–v122)
 
 All tests in this phase were on the Retroid Pocket Duo (system driver, 720p, anti-aliasing off). The Thor hasn't
 played a build after v108 yet.
@@ -494,6 +494,10 @@ and the screen's refresh rate without the Performance log.
   was hidden from it on purpose.
 - *What to look for:* missing, frozen or wrongly coloured shapes; crackling; the frame rate and load with it off, on, and off again.
 - *Result:* not tested on a device yet.
+
+**v122: the last planned build.** Logs exported from the app leave out `hotcode.txt`, which holds machine code of the game, and
+Settings › App › About has the credits. Nothing about the game itself changed. With it, the branch `updates` became the main
+version, and Henry called the project finished.
 
 ---
 

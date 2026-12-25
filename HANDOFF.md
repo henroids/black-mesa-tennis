@@ -6,13 +6,11 @@ A briefing for the next chat (or developer), so that Henry, the owner, doesn't h
 
 | | |
 |---|---|
-| **Newest release** | **v121**, 2026-12-25, from the branch `updates` |
-| **`main`** | v114, one app with the game in it. The README, guide and installer on `updates` need the app/pack split, so **the guide is only right once `updates` is merged into `main`** (the installer and `git clone` use `main`) |
+| **Project** | **Finished** (Henry, 2026-12-25). No open work is planned; what follows is for the day he takes it up again |
+| **Newest release** | **v122**, 2026-12-25, from `main` |
 | **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 58.8 on average (v120) |
-| **Waits for a test** | v121's switch *Test: less copying* on the Duo: off, on, off in one match, a second venue. Then v120 or newer on the Thor, which last ran v108 and needs the app and the pack installed by hand once |
-| **Waits for the owner** | Making `updates` the main version, after those tests. Deleting the branches `copilot`, `menu` and `speed` (he agreed on 2026-12-25; the assistant's connection isn't allowed to: he does it on GitHub's branches page). `renderer` stays |
-| **In the code, not released** | An About row with the credits, and log exports without `hotcode.txt`. They go out with the next build |
-| **Next app change** | Give the workflow's steps a `timeout-minutes` (a download hung for 17 minutes on 2026-12-25) |
+| **Never tested** | v121's switch *Test: less copying*, off by default. Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
+| **Old branches** | `updates` is part of `main`. Henry deletes `updates`, `copilot`, `menu` and `speed` himself, as the assistant's connection may not. `renderer` stays, parked |
 
 **Where things are written:** results in [docs/TESTS.md](docs/TESTS.md), changes and log lines in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), costs and ideas in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), other projects in [docs/RESEARCH.md](docs/RESEARCH.md), the story in [docs/DEVLOG.md](docs/DEVLOG.md). This file has the
@@ -64,7 +62,7 @@ and `henroids/sunflower-seeds-native` (GPL-3.0). Logs arrive in the private `hen
   (The assistant's environment can't push tags or delete branches, hence the script.)
 
 ### Branches
-`main` is the version Henry has accepted. `updates` is where builds are tested. `renderer` is a parked experiment with its own `RENDERER.md`. New work goes to `updates`; it becomes `main` when he says so.
+`main` is the version Henry has accepted. `renderer` is a parked experiment with its own `RENDERER.md`. New builds to test go on a branch named `updates` (GitHub builds that name, too), which becomes `main` when he says so.
 
 ### Repo layout
 ```
@@ -203,6 +201,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v119** (never published) | GitHub first again; the Wi-Fi way only as a backup. | Compiles; Wi-Fi part not tried on Windows or a device with this app |
 | **v120** (branch `updates`) | Chosen by the owner from `Ideas from Fisticuffs` (2026-12-25): logs are sent only when he presses **Send logs**; Performance log off by default (new pref key, so it is off once for everyone); `ThreadPriority.java` raises thread priorities in every session (was in `ThreadMonitor`, so only with the log on); F21 removed. **The unnamed profiler thread shows as `SDLThread`** (the busier one of the two): 47% of a core of 272% on the Duo. Name it (`pthread_setname_np` in `tt_profiler.cpp`) the next time a new game pack is needed anyway. | Before (Duo, profiler on): median 50.7 FPS, app CPU 272% of a core, ~82 °C after 15 min. **Duo, 2026-12-25 (system driver, 720p, 5 min): median 59.2 FPS in minutes 1–5** (lowest 52.2, typical longest frame 21 ms), against 49.8–51.2 (43.2–45.7, 29–30 ms) for the same minutes on 2026-12-23. Different matches; the screen was at 60 Hz this time, before that unknown (owner). Write the real refresh rate into `sessions.txt` with the next app change. **Numbers taken with the Performance log on are too low on weak devices** |
 | **v121** (branch `updates`) | **F22, a test that is off by default**: Fisticuffs' `refresh-when-needed.patch`, adapted: vertices and indices stay in the GPU buffer from frame to frame until the game changes them; never textures. Switch: Back button in the game › "Test: less copying", takes effect at once and is remembered (pref `test_f22`). It waits until 300 frames after physical memory was last taken, freed or reprotected ("On, waiting"), and compares 32 pages a frame with what was uploaded; one missed write ends it for the session ("Stopped itself", `tt-watch: a write to ... was missed`). The switch is a pair of atomics in `android_gpu_driver.cpp`, so no new game pack. `tt-watch: less copying on/off: shapes kept in N of M frames, X uploads per frame` every 600 frames and at each switch. Also new: `load.txt` (every 30 s and at each switch: app and graphics-thread load, temperature, real refresh rate, the switch), written without the Performance log. Checked off the device: `shared_memory.cpp` run against a simulated game (writes, GPU writes, switching, a missed write). | Waiting for the owner: Duo, one match off / on / off, a second venue; then the Thor. Default only if picture and sound are right on both and the frame rate or load gains; otherwise remove it |
+| **v122** | `LogExporter` leaves `hotcode.txt` out of exports as well (sent logs never had it); About row with credits; workflow step limit of 15 minutes. `updates` merged into `main` | — |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -264,9 +263,9 @@ See [docs/PERFORMANCE.md](docs/PERFORMANCE.md): on the Thor the fixed price of e
 
 ## 7. Suggested next steps
 
-In this order:
+Only if he takes the project up again, in this order:
 
-1. **v121's test** (see the top). Make F22 the default only if picture and sound are right on the Duo and the Thor and the frame rate or load gains; otherwise take it out.
+1. **v121's test.** Make F22 the default only if picture and sound are right on the Duo and the Thor and the frame rate or load gains; otherwise take it out.
 2. **More from Fisticuffs, if still needed:** checking only the textures in use (first put the graphics library's function names into the profile), the graphics thread on the fastest core.
    Turnip on the Duo with `IR3_SHADER_DEBUG=noearlypreamble` would be a test of its own.
 3. **Duo: black screen** now and then as the main menu should come. The game stops presenting; needs a log where he waits about 15 seconds on the black screen.

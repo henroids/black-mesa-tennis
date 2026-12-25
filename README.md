@@ -100,6 +100,7 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 
 | Build | What changed | What came of it |
 |---|---|---|
+| 122 | Exported logs leave out `hotcode.txt`; credits under Settings › App › About | The game itself is unchanged |
 | 121 | A test switch in the game's Back menu: less copying. Load, temperature and refresh rate in the log | Not tested on a device yet |
 | 120 | Performance log off by default, sound and graphics threads go first, logs only sent by button | Duo: middle of the frame rate from about 50 to 59 (different matches) |
 | 118 to 119 | Never published: updates and logs over Wi-Fi as a backup | Not tried on a device |
@@ -234,8 +235,8 @@ wrote and when.
 - **Had the idea and set the direction:** porting the PC recompilation to Android so it runs
   natively on my AYN Thor, plus what the app should do and what was worth chasing.
 - **Ran every build and tested every one on real hardware.** Claude can't run the Android
-  toolchain or touch a device, so every build was compiled on my PC from my own disc image and
-  played on my own devices. Nothing here was verified any other way.
+  toolchain or touch a device, so I played the builds on my own devices, with the game compiled on
+  my PC from my own disc image. (Since build 116, GitHub builds the app without the game.)
 - **Reported back:** after each build I sent the logs, screenshots and FPS numbers, and described
   what looked or felt wrong.
 - **Made the calls:** the look of the app and its logo, which settings to keep or drop, and the

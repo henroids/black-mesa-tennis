@@ -24,7 +24,7 @@ concurrency:
 jobs:
   app:
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    timeout-minutes: 90
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: 2G
@@ -64,6 +64,7 @@ jobs:
             || { echo "::error::The secret isn't the signing key"; exit 1; }
           echo "TT_SIGNED=1" >> "$GITHUB_ENV"
       - name: Get the tools and sources
+        timeout-minutes: 15  # normally 2; a download hung once
         run: bash stage1/tt_android_stage1.sh --app-only
       - name: Build the app
         run: |

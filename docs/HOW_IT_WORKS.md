@@ -56,7 +56,7 @@ All in [`stage2/native/patch_sdk_vulkan_fixes.py`](../stage2/native/patch_sdk_vu
 | F19 | Prepared graphics programs are kept between starts | Qualcomm's driver forgets them, which made every start stutter |
 | F22 | **Test, off:** shapes stay with the graphics chip until the game changes them | Less work for the CP. From [Fisticuffs](https://github.com/henroids/fisticuffs) |
 
-F20 and F21 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v121)).
+F20 and F21 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v122)).
 
 ## Changes to the game's code
 
