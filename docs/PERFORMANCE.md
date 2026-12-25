@@ -34,7 +34,7 @@ The processor isn't the limit: about 150% of one core, of eight.
 
 Here the thread that imitates the graphics chip (`GPU Commands`) seems to be the limit: 84 to 90% of a core in matches (builds 108 to 114). The Duo doesn't show its graphics chip's load, so that isn't certain.
 
-- **19% of that thread's time goes into guarding memory** (`mprotect`). About 340 to 370 pieces a frame, 6.6 to 8.2 MB, are uploaded again though most didn't change. Build 121's test aims at that.
+- **19% of that thread's time goes into guarding memory** (`mprotect`). About 340 to 370 pieces a frame, 6.6 to 8.2 MB, are uploaded again though most didn't change. Keeping the shapes (build 121) saved only 8% of the uploads and made nothing faster.
 - The profiler alone took 47% of a core. Since build 120 it is off unless switched on.
 
 ## What did not help
@@ -52,6 +52,7 @@ Here the thread that imitates the graphics chip (`GPU Commands`) seems to be the
 | Hiding the shadows | 70 | Under 1 FPS, so they stay |
 | Finer memory watch (4, 16 KB) | 84, 95 | Fewer bytes, but far more interruptions |
 | Skipping unchanged uploads by checksum | 95 | Checking costs more than copying |
+| Keeping shapes with the graphics chip between frames | 121 | Duo: 52.9 FPS with it, 55.0 without, in one match |
 | Smaller drawing area | 84, 96 | No gain |
 | Turnip's shader compiler switches | 99 | No change |
 
@@ -59,8 +60,7 @@ Several of these were tried while a wrong clock hid that the graphics chip was t
 
 ## What is left
 
-1. **Keep shapes with the graphics chip** (build 121, a test).
-2. **Check only the textures in use again,** as Fisticuffs does. First the profile has to name the functions of the graphics library.
-3. **Put the graphics thread on the fastest core.** On the Duo it is there in only about half of the samples.
-4. **A renderer of its own** instead of the imitation. Another port on the same SDK reached 60 FPS that way ([research](RESEARCH.md)). It is weeks of work, begun and parked on the branch
+1. **Check only the textures in use again,** as Fisticuffs does. First the profile has to name the functions of the graphics library.
+2. **Put the graphics thread on the fastest core.** On the Duo it is there in only about half of the samples.
+3. **A renderer of its own** instead of the imitation. Another port on the same SDK reached 60 FPS that way ([research](RESEARCH.md)). It is weeks of work, begun and parked on the branch
    [`renderer`](https://github.com/henroids/black-mesa-tennis/tree/renderer).

@@ -26,16 +26,17 @@ final class ThreadPriority extends Thread {
     private static final long INTERVAL_MS = 5000;
     private static final int LOOKS = 2;  // a new thread may not have its name yet
     private static final int LOG_EVERY = 6;
+    private static final String GPU_THREAD = "GPU Commands";
     private volatile boolean running = true;
     private final File out;
-    private final Supplier<String> state;
-    private volatile String gpuThread;
+    private final Supplier<Float> refreshRate;
+    private String gpuThread = "";
     private long lastTime, lastApp, lastGpu;
 
-    ThreadPriority(File out, Supplier<String> state) {
+    ThreadPriority(File out, Supplier<Float> refreshRate) {
         super("tt-priority");
         this.out = out;
-        this.state = state;
+        this.refreshRate = refreshRate;
         setDaemon(true);
     }
 
@@ -59,22 +60,49 @@ final class ThreadPriority extends Thread {
         }
     }
 
-    /** Writes the load since the last line, with what is switched on now. */
-    synchronized void mark() {
+    /** Writes the load since the last line. */
+    private void mark() {
+        // Helper threads started by the graphics thread carry its name, too: it is the busiest.
+        String thread = "";
+        long gpu = 0;
+        String[] tids = new File("/proc/self/task").list();
+        for (String tid : tids == null ? new String[0] : tids) {
+            if (!name(tid).startsWith(GPU_THREAD)) continue;
+            long ticks = ticks("/proc/self/task/" + tid + "/stat");
+            if (ticks > gpu) {
+                gpu = ticks;
+                thread = tid;
+            }
+        }
         long now = SystemClock.elapsedRealtime(), app = android.os.Process.getElapsedCpuTime();
-        long gpu = gpuThread == null ? 0 : ticks("/proc/self/task/" + gpuThread + "/stat") * 10;  // to ms
         long span = now - lastTime;
-        if (lastTime != 0 && span >= 2000) {
+        if (lastTime != 0) {
+            String load = thread.isEmpty() ? "not found" : !thread.equals(gpuThread) ? "?"
+                    : (gpu - lastGpu) * 1000 / span + "%";  // a tick is 10 ms
             try (FileWriter w = new FileWriter(out, true)) {
-                w.write(String.format(Locale.ROOT, "%s  %s: app %d%% of a core, graphics thread %d%%, over %d s  %s%n",
-                        new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()), state.get(),
-                        (app - lastApp) * 100 / span, lastGpu == 0 ? 0 : (gpu - lastGpu) * 100 / span,
-                        span / 1000, ThreadMonitor.temperature()));
+                w.write(String.format(Locale.ROOT, "%s  screen %.0f Hz: app %d%% of a core, graphics thread %s (priority %s), over %d s  %s%n",
+                        new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date()), refreshRate.get(),
+                        (app - lastApp) * 100 / span, load, priority(thread), span / 1000,
+                        ThreadMonitor.temperature()));
             } catch (IOException ignored) { }
         }
+        if (!thread.isEmpty()) raise(thread);  // in case it had no name yet when it was looked at
+        gpuThread = thread;
         lastTime = now;
         lastApp = app;
         lastGpu = gpu;
+    }
+
+    private static String priority(String tid) {
+        try {
+            return String.valueOf(android.os.Process.getThreadPriority(Integer.parseInt(tid)));
+        } catch (IllegalArgumentException e) {
+            return "?";
+        }
+    }
+
+    private static String name(String tid) {
+        return GameFiles.readFile(new File("/proc/self/task/" + tid + "/comm"));
     }
 
     private static long ticks(String stat) {
@@ -83,13 +111,12 @@ final class ThreadPriority extends Thread {
         return f.length < 13 ? 0 : Long.parseLong(f[11]) + Long.parseLong(f[12]);  // utime + stime
     }
 
-    private void raise(String tid) {
-        String name = GameFiles.readFile(new File("/proc/self/task/" + tid + "/comm"));
-        if (name.startsWith("GPU Commands")) gpuThread = tid;
+    private static void raise(String tid) {
+        String name = name(tid);
         int priority;
         if (name.startsWith("Audio Worker") || name.startsWith("XMA Decoder")) {
             priority = android.os.Process.THREAD_PRIORITY_URGENT_AUDIO;        // -19
-        } else if (name.startsWith("GPU Commands") || name.startsWith("XThread")
+        } else if (name.startsWith(GPU_THREAD) || name.startsWith("XThread")
                 || name.startsWith("Main XThread")) {
             priority = android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY;      // -8
         } else {

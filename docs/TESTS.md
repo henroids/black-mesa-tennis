@@ -35,7 +35,7 @@ goes in [PERFORMANCE.md](PERFORMANCE.md), and what was tried when in the [develo
 | Chip | Snapdragon 8 Gen 2 | Dragonwing Q-7790 | Snapdragon 8 Gen 2 |
 | Graphics chip | Adreno 740 | Adreno 722 | Adreno 740 |
 | Android | 13 | 16 | not noted |
-| Builds tested | all test builds up to 108 | 89, 102 to 108, 110 to 114, 116, 120 | one before 84, and 89 |
+| Builds tested | all test builds up to 108 | 89, 102 to 108, 110 to 114, 116, 120, 122 | one before 84, and 89 |
 
 ## Side by side
 
@@ -46,10 +46,10 @@ In matches, at 720p with Hidden passes skipped and a limit of 60 FPS.
 | Build | 102 | 120 | 89 |
 | Driver, anti-aliasing | Turnip Gen8 V39, FXAA | System, Off | Turnip Gen8 V39, Off |
 | Length | 6 min | 5 min | 8 min |
-| **Frame rate** | **60** (98% of the session) | **58.8** average, 59.3 middle | **59.3 to 59.9** in every minute |
+| **Frame rate** | **60** (98% of the session) | **58.8** average, 59.3 middle; about 55 in two matches with build 122 | **59.3 to 59.9** in every minute |
 | Slowest 5% | not noted | 55.0 or less | not noted |
 | Graphics chip busy | 82% at 680 MHz | the device doesn't tell | the device doesn't tell |
-| Processor, 100% is one of 8 cores | about 150% | not measured with build 120; 264% with builds 110 to 114 and the Performance log on | 150%, up to 340% when the phone slowed its clock |
+| Processor, 100% is one of 8 cores | about 150% | about 236% with build 122; 264% with builds 110 to 114 and the Performance log on | 150%, up to 340% when the phone slowed its clock |
 | Temperature | not noted | 78 to 82 °C at the end of 15 min (builds 110 to 114) | not noted; the phone went from 2.8 to 1.4 GHz |
 
 ## How it got faster
@@ -81,7 +81,7 @@ Before and after are from the same test round. Between rounds the scenes differ,
 | 105, 106 | Prepared graphics programs are kept between starts | Slow preparations per start: 92 → 12 → 1 to 4. Pauses of up to 4.6 s are gone |
 | 120 | Performance log off by default; sound and graphics threads always go first | Middle of the frame rate, minutes 1 to 5: 49.8 to 51.2 → **59.2** |
 
-Be careful with the last row. The two sessions were different matches, and the screen was set to 60 Hz for the second one, while its setting before that
+Be careful with the last row: a day later, build 122 with the same settings made about 55 FPS in two other matches. The two sessions were different matches, and the screen was set to 60 Hz for the second one, while its setting before that
 is unknown. Two short sessions with build 108 in December had also reached 58 to 60 ([all sessions](#all-sessions)).
 
 ## Drivers compared
@@ -119,6 +119,17 @@ AYN Thor, before the game reached 60:
 | Turnip's drawing modes: automatic, sysmem, no binning | The same speed, three times |
 
 On the Duo, the old setting *Frame rate: 40* gave 40 FPS in menus but only about 22 in matches. It was taken out with build 108.
+
+**Less copying** (Duo, build 122, system driver, anti-aliasing off, Performance log off, 60 Hz), one after the other in one match:
+
+| | Off, 97 seconds | On, 140 seconds |
+|---|---|---|
+| Frame rate, average | **55.0** | 52.9 |
+| Slowest 5% | 50.9 | 47.8 |
+| App's processor load | 231 to 238% | 232 to 239% |
+| Uploads per picture | about 405 | about 374 |
+
+It wasn't switched off again for a third part, so a small share of the difference may come from the match. It clearly didn't help, and is taken out.
 
 ## What measuring costs
 
@@ -165,6 +176,8 @@ the same as the frame rate in rallies. Made with [tools/log_summary.py](../tools
 | 2026-12-23 04:31 | 15.5 | 110 to 114 | 52.8 | 52.1 | 46.5 | 15% | |
 | 2026-12-25 15:47 | 1.4 | 120 | 51.9 | 57.3 | 29.5 | 23% | Performance log off |
 | **2026-12-25 15:49** | **5.1** | **120** | **58.8** | **59.3** | **55.0** | **82%** | Performance log off, screen at 60 Hz |
+| 2026-12-26 00:18 | 6.3 | 122 | 55.7 | 55.2 | 50.6 | 34% | Performance log off, 60 Hz |
+| 2026-12-26 00:25 | 5.2 | 122 | 53.8 | 53.8 | 47.8 | 9% | The same; the second half with *less copying* on |
 
 The app only writes its build number into the logs since build 116. Before that, the builds are taken from the dates and the notes of each round.
 
@@ -201,7 +214,7 @@ Calibrating the sticks on the device fixed it. A correction inside the app (buil
 
 ## Not tested
 
-- **Build 121's switch** *Test: less copying*, on any device. **Build 109 and later on the AYN Thor.**
+- **Build 109 and later on the AYN Thor.**
 - **Most of the game.** The picture was checked in a few venues, with a few players, and in exhibition matches. Tournaments weren't looked at.
 - **1440p:** how fast it is, on any device.
 - **The screen at 120 Hz** against 60 Hz.

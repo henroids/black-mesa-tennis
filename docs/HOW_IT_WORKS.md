@@ -54,9 +54,8 @@ All in [`stage2/native/patch_sdk_vulkan_fixes.py`](../stage2/native/patch_sdk_vu
 | F17 | A finished colour picture is copied straight into the texture | 55 to 60 FPS |
 | F18 | The same for depth pictures, with a small compute program | A little less load |
 | F19 | Prepared graphics programs are kept between starts | Qualcomm's driver forgets them, which made every start stutter |
-| F22 | **Test, off:** shapes stay with the graphics chip until the game changes them | Less work for the CP. From [Fisticuffs](https://github.com/henroids/fisticuffs) |
 
-F20 and F21 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v122)).
+F20, F21 and F22 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v123)).
 
 ## Changes to the game's code
 
@@ -79,7 +78,6 @@ These leave work out, or keep data where the game doesn't expect it. They were c
 | F17, F18 | The game itself reads a picture from memory and finds an old one | The same |
 | F9 | A changed texture isn't noticed (a checksum decides, so very unlikely) | Only by building without it |
 | No MSAA | None known; edges are smoothed by FXAA instead | Only by building without it |
-| F22 (test) | An old shape stays on the screen. The app compares samples and stops it by itself | Off unless switched on, in the game's **Back** menu |
 
 ## What the logs say
 
@@ -90,7 +88,7 @@ These leave work out, or keep data where the game doesn't expect it. They were c
 | `report.txt` | Device, Android, drivers, settings, arguments |
 | `game_sessions.txt` | One line per start: every setting, and since build 116 the build of the app and the pack |
 | `game_tabletennis.log` | The running log, see below. Older parts have a number in the name |
-| `load.txt` (since build 121) | Every 30 seconds: load of the app and of the CP, temperature, the screen's refresh rate |
+| `load.txt` (since build 121) | Every 30 seconds: load of the app and of the CP, temperature, the screen's refresh rate. The CP's load is right since build 123 |
 | `game_profile.txt` | With the Performance log: work per frame, a histogram of frame times, and where each thread spends its time |
 | `game_cpu_threads.txt` | With the Performance log, every 5 seconds: load per thread, clocks, temperatures; on the Thor also the graphics chip's load and clock |
 | `runs/` | The last eight runs of the files that are written anew each time |
@@ -103,6 +101,4 @@ These leave work out, or keep data where the game doesn't expect it. They were c
 | `tt: FPS drop 58 -> 44 at 2:10` | The frame rate fell suddenly |
 | `tt: pipeline cache ready (3218 KB loaded)` | F19: the prepared graphics programs were found |
 | `tt-slow: ... took N ms` | One step of 15 ms or more: a graphics program, a texture, an upload or a whole draw |
-| `tt-watch: less copying on: shapes kept in N of 600 frames, X uploads per frame` | F22 at work |
-| `tt-watch: a write to ... was missed` | F22 has switched itself off for this session |
 | `Caught call to NULL` | Comes all the time: the game calls an empty address, and the engine carries on. No effect was noticed |

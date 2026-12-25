@@ -61,7 +61,7 @@ limited to 60 FPS.
 |---|---|---|---|---|
 | **AYN Thor** | Snapdragon 8 Gen 2 (Adreno 740) | Turnip Gen8 V39 | 102, FXAA | **60 FPS** in 98% of 6 minutes. Graphics chip 82% busy |
 | **Sony Xperia 1 V** | Snapdragon 8 Gen 2 (Adreno 740) | Turnip Gen8 V39 | 89, Off | **59 to 60 FPS** over 8 minutes, even after the phone lowered its clock. Needs a controller |
-| **Retroid Pocket Duo** | Dragonwing Q-7790 (Adreno 722) | **System** | 120, Off | **59 FPS** on average over 5 minutes. With older builds and the Performance log on: 50 to 53 |
+| **Retroid Pocket Duo** | Dragonwing Q-7790 (Adreno 722) | **System** | 120 and 122, Off | **55 to 59 FPS** in matches, depending on the match. With older builds and the Performance log on, mostly 50 to 53 |
 | Xiaomi Mi Mix 3 | Snapdragon 845 (Adreno 630) | | | Installs. Not played; expect it to be too slow |
 
 Every session, all comparisons, and what was never tested: **[test results](docs/TESTS.md)**. Other devices with a newer Adreno chip may work;
@@ -100,9 +100,10 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 
 | Build | What changed | What came of it |
 |---|---|---|
+| 123 | The less copying switch is gone; the graphics thread's load in the log is right | The game itself is as in 120 |
 | 122 | Exported logs leave out `hotcode.txt`; credits under Settings › App › About | The game itself is unchanged |
-| 121 | A test switch in the game's Back menu: less copying. Load, temperature and refresh rate in the log | Not tested on a device yet |
-| 120 | Performance log off by default, sound and graphics threads go first, logs only sent by button | Duo: middle of the frame rate from about 50 to 59 (different matches) |
+| 121 | A test switch: less copying. Load, temperature and refresh rate in the log | Duo: 55 FPS without, 53 with it. Taken out with 123 |
+| 120 | Performance log off by default, sound and graphics threads go first, logs only sent by button | Duo: from about 50 to 55–59 FPS (different matches) |
 | 118 to 119 | Never published: updates and logs over Wi-Fi as a backup | Not tried on a device |
 | 117 | Build number on the start screen. First release | Works |
 | 116 | The app updates itself; the game is in a pack of its own | Works on the Duo |
@@ -171,7 +172,6 @@ What each option does. Frame rates are from the AYN Thor in rallies.
 | **Performance log** | Off · On | For tests: records where the time goes. Leave it off, also for problem reports: on the Retroid Pocket Duo it takes about half a processor core. |
 | **Send logs** | Button | For the project's owner: sends the newest session's logs, and any not sent yet, to his private log repository. Only when pressed, and only with a **GitHub key** for that repository. |
 | **Backup: logs to your PC** | Off · On | For the owner, over the home Wi-Fi when GitHub can't be reached. **Not tried on a device.** |
-| **Test: less copying** (in the game: **Back**) | Off · On | Shapes stay with the graphics chip instead of being sent again for every picture. Takes effect at once. **Not tested yet**; if something looks wrong, switch it off. |
 
 Always on: the limit of 60 FPS, graphics programs prepared before they are used (nothing is missing on the screen, at the price of a stutter the first time), one sample per pixel
 instead of the game's 4× smoothing, and the changes listed in [How it works](docs/HOW_IT_WORKS.md#changes-to-the-engine).
@@ -182,7 +182,7 @@ The game uses a controller, mapped like an Xbox 360 pad. Extra shortcuts while p
 
 | Buttons | Action |
 |---|---|
-| **Back** (tap), or **Select + Start** | Keep playing, the test switch, or return to the start screen (D-pad to choose, A to confirm, B to keep playing) |
+| **Back** (tap), or **Select + Start** | Keep playing, or return to the start screen (D-pad to choose, A to confirm, B to keep playing) |
 | **L3 + R3** (press both sticks) | Screenshot, saved to `Pictures/TableTennis` with the date and time in the name |
 | **Select** | The game's own camera button |
 

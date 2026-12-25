@@ -18,7 +18,7 @@ recompile it locally on your own machine.
 | GamePocket font by mumchristmas | SIL Open Font License 1.1 | `tools/installer/` | [GamePocket-OFL.txt](tools/installer/GamePocket-OFL.txt) |
 | Silkscreen (Jason Kottke), VT323 (Peter Hull), Space Grotesk (Florian Karsten) fonts | SIL Open Font License 1.1 | `stage2/app/assets/fonts/` | the `*-OFL.txt` files there |
 | [Sunflower Seeds Native](https://github.com/henroids/sunflower-seeds-native) (start-screen look, bulb icons, log sending) | GPL-3.0-or-later | `stage2/app/java/`, `stage2/app/res/drawable-nodpi/sb_*.png` | [LICENSE](LICENSE) |
-| [Fisticuffs](https://github.com/henroids/fisticuffs) (updater, game pack, Wi-Fi backup, shapes kept between frames) | Apache-2.0 | F22 in `stage2/native/patch_sdk_vulkan_fixes.py`; `Updater.java`, `GamePack.java` and `PcShare.java` in `stage2/app/java/`, `tools/home-share.ps1`, `.github/workflows/release-app.yml` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
+| [Fisticuffs](https://github.com/henroids/fisticuffs) (updater, game pack, Wi-Fi backup) | Apache-2.0 | `Updater.java`, `GamePack.java` and `PcShare.java` in `stage2/app/java/`, `tools/home-share.ps1`, `.github/workflows/release-app.yml` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 
 Because it includes GPL-3.0 code from the MCLA Android port, this repository as a whole
 is distributed under the **GPL-3.0** (see [LICENSE](LICENSE)). The MIT, BSD and zlib

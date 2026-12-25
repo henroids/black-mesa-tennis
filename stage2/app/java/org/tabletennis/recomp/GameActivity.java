@@ -80,9 +80,8 @@ public final class GameActivity extends SDLActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         chooseScreenRefresh(Settings.FPS);
         super.onCreate(savedInstanceState);
-        lessCopying = settings.lessCopying;
-        setLessCopying(lessCopying);
-        priority = new ThreadPriority(new File(logs, "load.txt"), this::testState);
+        priority = new ThreadPriority(new File(logs, "load.txt"),
+                () -> getWindowManager().getDefaultDisplay().getRefreshRate());
         priority.start();
         if (settings.perfLog) {
             GameFiles.logsDir(this).mkdirs();
@@ -93,35 +92,6 @@ public final class GameActivity extends SDLActivity {
 
     private ThreadMonitor monitor;
     private ThreadPriority priority;
-    private boolean lessCopying;
-
-    // F22, in librexruntime.so (android_gpu_driver.cpp).
-    private static native void setLessCopying(boolean on);
-    private static native int lessCopyingState();
-
-    private String lessCopyingText() {
-        if (!lessCopying) return "Off";
-        switch (lessCopyingState()) {
-            case 2: return "On, waiting";     // starts when the game has finished loading
-            case 3: return "Stopped itself";  // a missed write: as if off, for this session
-            default: return "On";
-        }
-    }
-
-    private String testState() {
-        return "less copying " + lessCopyingText() + String.format(java.util.Locale.ROOT, ", screen %.0f Hz",
-                getWindowManager().getDefaultDisplay().getRefreshRate());
-    }
-
-    private void switchLessCopying() {
-        priority.mark();  // so that the load is told apart
-        lessCopying = !lessCopying;
-        setLessCopying(lessCopying);
-        Settings s = Settings.load(this);
-        s.lessCopying = lessCopying;
-        s.save(this);
-        renderQuit();
-    }
 
     /** SDL asks for "any orientation" when the game window opens, which allowed portrait (and
      *  a flicker and stutter while the screen turned). Always landscape, either way up. */
@@ -259,7 +229,7 @@ public final class GameActivity extends SDLActivity {
 
     // Return-to-start pop-up in the start screen's look (Board): mint on the selected row, A to
     // select, B to keep playing.
-    private int quitChoice;  // 0 = keep playing, 1 = less copying (test), 2 = return
+    private int quitChoice;  // 0 = keep playing, 1 = return
     private android.widget.TextView[] quitRows;
 
     private void showQuitDialog() {
@@ -269,16 +239,16 @@ public final class GameActivity extends SDLActivity {
         panel.setOrientation(android.widget.LinearLayout.VERTICAL);
         panel.setBackground(Board.box(this, Board.CELL, Board.LINE, 2));
 
-        android.widget.TextView title = Board.label(this, "Table Tennis", 14, Board.ON_STRIP);
+        android.widget.TextView title = Board.label(this, "Return to start screen?", 14, Board.ON_STRIP);
         title.setBackgroundColor(Board.STRIP);
         title.setPadding(dp(16), dp(10), dp(16), dp(10));
         panel.addView(title, new android.widget.LinearLayout.LayoutParams(-1, -2));
         android.widget.TextView note = Board.text(this,
-                "Returning to the start screen closes the game. The current match is lost.", 14, Board.LABEL, 400);
+                "The game will close. The current match is lost.", 14, Board.LABEL, 400);
         note.setPadding(dp(16), dp(12), dp(16), dp(10));
         panel.addView(note);
 
-        String[] labels = {"Keep playing", "", "Return to start screen"};
+        String[] labels = {"Keep playing", "Return to start screen"};
         quitRows = new android.widget.TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
             android.widget.TextView row = Board.text(this, labels[i], 16, Board.TEXT, 600);
@@ -305,11 +275,10 @@ public final class GameActivity extends SDLActivity {
             if (event.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
             switch (keyCode) {
                 case android.view.KeyEvent.KEYCODE_DPAD_UP:
-                case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
-                    quitChoice = (quitChoice + 2) % 3; renderQuit(); return true;
                 case android.view.KeyEvent.KEYCODE_DPAD_DOWN:
+                case android.view.KeyEvent.KEYCODE_DPAD_LEFT:
                 case android.view.KeyEvent.KEYCODE_DPAD_RIGHT:
-                    quitChoice = (quitChoice + 1) % 3; renderQuit(); return true;
+                    quitChoice = 1 - quitChoice; renderQuit(); return true;
                 case android.view.KeyEvent.KEYCODE_BUTTON_A:
                 case android.view.KeyEvent.KEYCODE_DPAD_CENTER:
                 case android.view.KeyEvent.KEYCODE_ENTER:
@@ -336,7 +305,6 @@ public final class GameActivity extends SDLActivity {
 
     private void renderQuit() {
         if (quitRows == null) return;
-        quitRows[1].setText("Test: less copying: " + lessCopyingText());
         for (int i = 0; i < quitRows.length; i++) {
             boolean on = i == quitChoice;
             quitRows[i].setBackgroundColor(on ? Board.MINT : Board.CELL);
@@ -345,8 +313,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     private void chooseQuit() {
-        if (quitChoice == 2) returnToLauncher();
-        else if (quitChoice == 1) switchLessCopying();
+        if (quitChoice == 1) returnToLauncher();
         else if (quitDialog != null) quitDialog.dismiss();
     }
 

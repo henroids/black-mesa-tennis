@@ -12,12 +12,10 @@
 #include <SDL3/SDL_system.h>
 
 #include <dlfcn.h>
-#include <jni.h>
 #include <link.h>
 #include <unistd.h>
 
 #include <algorithm>
-#include <atomic>
 #include <cctype>
 #include <cstring>
 #include <cstdlib>
@@ -212,21 +210,6 @@ bool MarkCustomDriverInUse(const std::filesystem::path& root, const char* profil
 
 // tt-android: the game calls this (via dlsym) once frames are being presented, so a
 // later crash or abort while closing no longer looks like a driver that failed to start.
-// F22, "less copying" (patch_sdk_vulkan_fixes.py): the switch in the game's back-button menu, and
-// what came of it: 0 off, 1 on, 2 on but waiting while the game takes memory, 3 stopped itself.
-extern "C" __attribute__((visibility("default"))) std::atomic<int> tt_keep_shapes{0};
-extern "C" __attribute__((visibility("default"))) std::atomic<int> tt_keep_shapes_state{0};
-
-extern "C" JNIEXPORT void JNICALL Java_org_tabletennis_recomp_GameActivity_setLessCopying(
-    JNIEnv*, jclass, jboolean on) {
-  tt_keep_shapes = on ? 1 : 0;
-}
-
-extern "C" JNIEXPORT jint JNICALL Java_org_tabletennis_recomp_GameActivity_lessCopyingState(
-    JNIEnv*, jclass) {
-  return tt_keep_shapes_state;
-}
-
 extern "C" __attribute__((visibility("default"))) void TtCustomDriverRunning() {
   ClearCrashMarker();
 }

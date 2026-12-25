@@ -22,8 +22,8 @@ Short names used throughout:
 - **CP**: the emulated Xbox 360 command processor, the thread that turns the game's
   graphics commands into Vulkan work.
 - **KGSL**: the Qualcomm kernel graphics driver underneath Vulkan on Android.
-- **F1–F22**: the fixes in `stage2/native/patch_sdk_vulkan_fixes.py`, where each
-  one is described at the top of the file (F20 and F21 are gone).
+- **F1–F19**: the fixes in `stage2/native/patch_sdk_vulkan_fixes.py`, where each
+  one is described at the top of the file (F20 to F22 are gone).
 - **Resolve**: the Xbox 360 copying a finished image (colour or depth) out of its video memory
   so the game can use it as a texture, e.g. for shadows, blur and bloom.
 - **Render pass**: a stretch of drawing into the same images. Starting and ending one is
@@ -443,7 +443,7 @@ went from ~45 to ~35 FPS).
 
 ---
 
-## Phase 11: a new start screen, updates and the Duo (v109–v122)
+## Phase 11: a new start screen, updates and the Duo (v109–v123)
 
 All tests in this phase were on the Retroid Pocket Duo (system driver, 720p, anti-aliasing off). The Thor hasn't
 played a build after v108 yet.
@@ -493,11 +493,16 @@ and the screen's refresh rate without the Performance log.
 - *Tested before the upload:* the changed part ran against a made-up game with 20,000 random frames, and found a change that
   was hidden from it on purpose.
 - *What to look for:* missing, frozen or wrongly coloured shapes; crackling; the frame rate and load with it off, on, and off again.
-- *Result:* not tested on a device yet.
+- *Result (Duo, one match):* 97 seconds without it at **55.0 FPS**, then 140 seconds with it at **52.9**. The load stayed the same (231–238% and
+  232–239% of a core). Uploads only fell from about 405 to 374 a frame: most of them aren't shapes that stay the same.
+  The bookkeeping cost more than it saved. No missed change, no crash, and Henry reported nothing wrong with the picture.
 
-**v122: the last planned build.** Logs exported from the app leave out `hotcode.txt`, which holds machine code of the game, and
+**v122: safer logs.** Logs exported from the app leave out `hotcode.txt`, which holds machine code of the game, and
 Settings › App › About has the credits. Nothing about the game itself changed. With it, the branch `updates` became the main
 version, and Henry called the project finished.
+
+**v123: F22 taken out again.** Also, the load log showed 0% for the graphics thread: helper threads can carry its name, and it
+most likely watched one of those. Now it takes the busiest one, and notes its priority, too.
 
 ---
 
@@ -527,5 +532,5 @@ version, and Henry called the project finished.
 ## Where it stands
 
 Rallies run at a steady **60 FPS on the AYN Thor** (v102, 720p, FXAA, Turnip Gen8 V39) with the graphics chip ~82% busy, and at
-~60 FPS on the Sony Xperia 1 V (v89). The Retroid Pocket Duo averaged 58.8 FPS in a five-minute session on its system driver (v120). All numbers are in
+~60 FPS on the Sony Xperia 1 V (v89). The Retroid Pocket Duo makes 55 to 59 FPS in matches on its system driver (v120, v122). All numbers are in
 [TESTS.md](TESTS.md); what is left to try is in [PERFORMANCE.md](PERFORMANCE.md#what-is-left).

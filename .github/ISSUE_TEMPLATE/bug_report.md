@@ -7,7 +7,7 @@ about: Something doesn't work or looks wrong
 
 **Where** (venue, players, game mode; or the step of the build):
 
-**Device, GPU driver and build** (e.g. AYN Thor, Turnip Gen8 V39, build 121):
+**Device, GPU driver and build** (e.g. AYN Thor, Turnip Gen8 V39, build 123):
 
 **Settings you changed:**
 
