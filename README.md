@@ -211,6 +211,7 @@ the new `TableTennis-game.zip`.
 | Anti-aliasing | **FXAA** | The Thor holds 60 FPS with FXAA on. *Off* shows more jagged edges and saves a little GPU work |
 | GPU driver | **Snapdragon 8 Gen 2:** Turnip Gen8 V39 (V38 also fine) · **other chips:** System | Turnip builds from [StevenMXZ/Adreno-Tools-Drivers](https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases). On the Retroid Pocket Duo (Adreno 722) the Turnip builds tried crash with the current build; its system driver works and is faster |
 | Hidden passes | **Skipped (faster)** | Switch to *Drawn* if something looks wrong (see below) |
+| Screen refresh rate (in Android's display settings) | **60 Hz** | The game runs at 60 FPS, so a faster screen gains nothing. The app asks Android for 60 Hz, but some devices ignore that (the Retroid Pocket Duo does when 120 Hz is chosen), so set it by hand there |
 | Performance log | Off for normal play, **On** when reporting a problem | |
 
 ## Settings guide
