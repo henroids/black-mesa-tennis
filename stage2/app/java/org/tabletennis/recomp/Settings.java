@@ -28,6 +28,7 @@ final class Settings {
     int resolution = 0;
     int aa = 1;
     boolean showFps = true;
+    boolean lessCopying = false; // test F22; switched in the game's back-button menu
     boolean perfLog = false; // for tests only: takes about half a core on the Duo; // thread monitor + sampling profiler (logs/profile.txt)
 
     static Settings load(Context context) {
@@ -36,6 +37,7 @@ final class Settings {
         s.resolution = clamp(p.getInt("resolution", 0), RESOLUTION_LABELS.length);
         s.aa = clamp(p.getInt("aa", 1), AA_LABELS.length);
         s.showFps = p.getBoolean("show_fps", true);
+        s.lessCopying = p.getBoolean("test_f22", false);
         s.perfLog = p.getBoolean("performance_log", false);
         s.hiddenPasses = clamp(p.getInt("hidden_passes", 0), HIDDEN_PASS_LABELS.length);
         return s;
@@ -46,6 +48,7 @@ final class Settings {
                 .putInt("resolution", resolution)
                 .putInt("aa", aa)
                 .putBoolean("show_fps", showFps)
+                .putBoolean("test_f22", lessCopying)
                 .putBoolean("performance_log", perfLog)
                 .putInt("hidden_passes", hiddenPasses)
                 .commit();
@@ -58,6 +61,7 @@ final class Settings {
                 + " | Show FPS: " + (showFps ? "On" : "Off")
                 + " | GPU driver: " + driver
                 + " | Hidden passes: " + HIDDEN_PASS_LABELS[hiddenPasses]
+                + " | Less copying at start: " + (lessCopying ? "On" : "Off")
                 + " | Performance log: " + (perfLog ? "On" : "Off");
     }
 

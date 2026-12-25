@@ -101,7 +101,7 @@ final class ThreadMonitor extends Thread {
         return s.toString();
     }
 
-    private static String temperature() {
+    static String temperature() {
         String best = "";
         for (int i = 0; i < 40; i++) {
             File zone = new File("/sys/class/thermal/thermal_zone" + i);

@@ -35,6 +35,8 @@ FIXES (each measured to help; see HANDOFF.md for the history)
             compute shader (SPIR-V embedded below)                     GPU 83.5 -> 81 % at 60
   F19       persistent VkPipelineCache next to the shader storage (Qualcomm's driver
             otherwise recompiles every pipeline on every launch: Retroid Pocket Duo)
+  F22       TEST, off unless switched on in the back-button menu: vertices and indices stay in
+            the GPU buffer from frame to frame until the game changes them (from Fisticuffs)
   (F10-F12 and F15-F18 are all switched off by TT_DRAW_ALL_PASSES=1: launcher
    "Hidden passes -> Drawn")
   Measured on the AYN Thor, Turnip Gen8 V38/V39, 720p, FXAA, 60 FPS setting, rallies.
@@ -1506,5 +1508,227 @@ edit("src/graphics/vulkan/pipeline_cache.cpp", (
     includes=("#include <atomic>", "#include <chrono>", "#include <filesystem>", "#include <mutex>",
               "#include <thread>", "#include <vector>"))
 done.append("F19 persistent Vulkan pipeline cache")
+
+# ---- F22 (a test, off unless switched on in the game's back-button menu) Shapes kept from one frame
+#      to the next. After every frame the SDK forgot which guest memory the GPU buffer has a copy
+#      of, so everything drawn was requested, protected and uploaded again (Duo: ~340 uploads a
+#      frame, mprotect 19 % of the graphics thread). The game's writes are noticed page by page
+#      anyway, so requests for vertices and indices now go on with what is there from earlier
+#      frames. Textures and everything else are looked through as before.
+#      What isn't noticed is a write to memory that was only just taken, so nothing is kept until
+#      300 frames after the game took, freed or reprotected some. Safeguard: 32 pages a frame are
+#      compared with what was uploaded; one missed write and nothing is kept for the session.
+#      "tt-watch" lines in the log. The switch and its state are in android_gpu_driver.cpp.
+#      After refresh-when-needed.patch of Fisticuffs (henroids/fisticuffs, Apache-2.0).
+edit("include/rex/graphics/shared_memory.h", (
+    "  void InvalidateAllPages();\n",
+    "  void InvalidateAllPages();\n"
+    "  // tt-android F22. After every frame: SetSystemPageBlocksValidWithGpuDataWritten, and what\n"
+    "  // requests for shapes may keep using.\n"
+    "  void TtEndFrame();\n"
+    "  // The buffer now holds these pages as they are at `data`.\n"
+    "  void TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data);\n"), (
+    "  bool RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count);\n"
+    "  bool RequestRange(uint32_t start, uint32_t length);\n",
+    "  // tt-android F22. shapes: for vertices or indices, so what was kept will do.\n"
+    "  bool RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count,\n"
+    "                     bool shapes = false);\n"
+    "  bool RequestRange(uint32_t start, uint32_t length, bool shapes = false);\n"), (
+    "  uint32_t num_system_page_flags_ = 0;\n",
+    "  uint32_t num_system_page_flags_ = 0;\n"
+    "\n"
+    "  // tt-android F22. Pages still in sync since an earlier frame.\n"
+    "  std::vector<uint64_t> tt_kept_;\n"
+    "  // Looks at a few kept pages, in turn. One that stays outdated sets tt_write_missed_.\n"
+    "  void TtCheckForMissedWrites();\n"
+    "  bool TtIsOutdated(uint32_t page) const;\n"
+    "  bool tt_on_ = false;\n"
+    "  bool tt_write_missed_ = false;\n"
+    "  uint32_t tt_frame_ = 0;\n"
+    "  uint32_t tt_kept_frames_ = 0;  // since the last line in the log, as tt_uploads_\n"
+    "  uint32_t tt_uploads_ = 0;\n"
+    "  uint32_t tt_log_frames_ = 0;\n"
+    "  uint32_t tt_check_next_page_ = 0;\n"
+    "  uint32_t tt_memory_changes_seen_ = 0;\n"
+    "  uint32_t tt_last_change_frame_ = 0;\n"
+    "  // Page, and the frame it was first found outdated in.\n"
+    "  std::vector<std::pair<uint32_t, uint32_t>> tt_suspects_;\n"
+    "  // What was uploaded while this is on, by address. Only pages that were take up memory.\n"
+    "  std::unique_ptr<uint8_t, decltype(&std::free)> tt_uploaded_{nullptr, &std::free};\n"
+    "  std::vector<bool> tt_uploaded_known_;\n"),
+    includes=("#include <cstdlib>", "#include <memory>", "#include <utility>", "#include <vector>"))
+edit("src/graphics/shared_memory.cpp", (
+    "  system_page_flags_valid_.assign(num_system_page_flags_, 0);\n",
+    "  system_page_flags_valid_.assign(num_system_page_flags_, 0);\n"
+    "  tt_kept_.assign(num_system_page_flags_, 0);  // tt-android F22\n"), (
+    "void SharedMemory::InvalidateAllPages() {\n",
+    """// tt-android F22
+void SharedMemory::TtUploaded(uint32_t page_first, uint32_t page_count, const uint8_t* data) {
+  ++tt_uploads_;
+  if (!tt_on_) return;
+  if (!tt_uploaded_) {
+    tt_uploaded_.reset(static_cast<uint8_t*>(std::calloc(kBufferSize, 1)));
+    tt_uploaded_known_.assign(kBufferSize >> page_size_log2_, false);
+  }
+  if (!tt_uploaded_) return;
+  std::memcpy(tt_uploaded_.get() + (size_t(page_first) << page_size_log2_), data,
+              size_t(page_count) << page_size_log2_);
+  std::fill_n(tt_uploaded_known_.begin() + page_first, page_count, true);
+}
+
+void SharedMemory::TtEndFrame() {
+  auto global_lock = global_critical_region_.Acquire();
+  // Memory that is taken anew isn't watched yet where the game writes to it now. While it
+  // loads, that happens all the time, so everything stays as it was until it is done.
+  constexpr uint32_t kCalmFrames = 300;
+  const uint32_t changes = tt_physical_memory_changes;
+  if (changes != tt_memory_changes_seen_) {
+    tt_memory_changes_seen_ = changes;
+    tt_last_change_frame_ = tt_frame_;
+  }
+  const bool on = tt_keep_shapes != 0;
+  const bool switched = on != tt_on_;
+  const bool calm = tt_frame_ - tt_last_change_frame_ >= kCalmFrames;
+  // Not in the frame it is switched on in: its uploads weren't recorded for the check.
+  const bool keep = on && !switched && calm && !tt_write_missed_;
+  if (keep) {
+    for (size_t i = 0; i < tt_kept_.size(); ++i) {
+      tt_kept_[i] |= system_page_flags_valid_[i] & ~system_page_flags_valid_and_gpu_written_[i];
+    }
+    ++tt_kept_frames_;
+    TtCheckForMissedWrites();
+  }
+  if (!keep || tt_write_missed_) {
+    std::fill(tt_kept_.begin(), tt_kept_.end(), uint64_t(0));
+    tt_suspects_.clear();
+  }
+  SetSystemPageBlocksValidWithGpuDataWritten();
+  ++tt_frame_;
+  constexpr uint32_t kLogFrames = 600;
+  if (++tt_log_frames_ == kLogFrames || switched) {
+    REXLOG_INFO("tt-watch: less copying {}: shapes kept in {} of {} frames, {:.1f} uploads per frame",
+                tt_on_ ? "on" : "off", tt_kept_frames_, tt_log_frames_,
+                float(tt_uploads_) / tt_log_frames_);
+    tt_kept_frames_ = tt_uploads_ = tt_log_frames_ = 0;
+  }
+  if (switched) {
+    tt_on_ = on;
+    std::fill(tt_uploaded_known_.begin(), tt_uploaded_known_.end(), false);
+    REXLOG_INFO("tt-watch: less copying switched {}", on ? "on" : "off");
+  }
+  tt_keep_shapes_state = !on ? 0 : tt_write_missed_ ? 3 : keep ? 1 : 2;
+}
+
+bool SharedMemory::TtIsOutdated(uint32_t page) const {
+  return (tt_kept_[page >> 6] >> (page & 63) & 1) && tt_uploaded_ && tt_uploaded_known_[page] &&
+         std::memcmp(tt_uploaded_.get() + (size_t(page) << page_size_log2_),
+                     memory_.TranslatePhysical(page << page_size_log2_),
+                     size_t(1) << page_size_log2_);
+}
+
+void SharedMemory::TtCheckForMissedWrites() {
+  // The SDK is told that a file was read after it is in memory, so a page may be outdated for a
+  // moment. Only one that stays so was missed.
+  constexpr uint32_t kFramesToSettle = 30;
+  constexpr size_t kMostSuspects = 32;
+  constexpr uint32_t kPagesPerFrame = 32;
+  constexpr uint32_t kBlocksPerFrame = 256;
+  std::erase_if(tt_suspects_, [this](const std::pair<uint32_t, uint32_t>& suspect) {
+    if (tt_frame_ - suspect.second < kFramesToSettle) return false;
+    if (!tt_write_missed_ && TtIsOutdated(suspect.first)) {
+      tt_write_missed_ = true;
+      REXLOG_WARN("tt-watch: a write to {:08X} was missed; nothing is kept from now on",
+                  suspect.first << page_size_log2_);
+    }
+    return true;
+  });
+  uint32_t pages = 0;
+  for (uint32_t blocks = 0; blocks < kBlocksPerFrame && pages < kPagesPerFrame; ++blocks) {
+    const uint32_t block = tt_check_next_page_ >> 6;
+    uint64_t to_check = tt_kept_[block] & (UINT64_MAX << (tt_check_next_page_ & 63));
+    tt_check_next_page_ = (block + 1) % num_system_page_flags_ << 6;
+    for (; to_check; to_check &= to_check - 1) {
+      const uint32_t page = (block << 6) + std::countr_zero(to_check);
+      if (pages++ == kPagesPerFrame) {
+        tt_check_next_page_ = page;
+        break;
+      }
+      if (tt_suspects_.size() < kMostSuspects && TtIsOutdated(page)) {
+        tt_suspects_.emplace_back(page, tt_frame_);
+      }
+    }
+  }
+}
+
+void SharedMemory::InvalidateAllPages() {
+  { auto tt_lock = global_critical_region_.Acquire();  // tt-android F22
+    std::fill(tt_kept_.begin(), tt_kept_.end(), uint64_t(0)); }
+"""), (
+    "      gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);\n",
+    "      gpu_written = written_by_gpu ? (gpu_written | valid_bits) : (gpu_written & ~valid_bits);\n"
+    "      if (written_by_gpu) tt_kept_[i] &= ~valid_bits;  // tt-android F22\n"), (
+    "bool SharedMemory::RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count) {\n",
+    "bool SharedMemory::RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count,\n"
+    "                                 bool shapes) {\n"), (
+    "        uint64_t block_valid = system_page_flags_valid_[i];\n",
+    "        uint64_t block_valid = system_page_flags_valid_[i] | (shapes ? tt_kept_[i] : 0);\n"), (
+    "bool SharedMemory::RequestRange(uint32_t start, uint32_t length) {\n",
+    "bool SharedMemory::RequestRange(uint32_t start, uint32_t length, bool shapes) {\n"), (
+    "  return RequestRanges(&range, 1);\n",
+    "  return RequestRanges(&range, 1, shapes);\n"), (
+    "    system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;\n",
+    "    system_page_flags_valid_and_gpu_written_[i] &= ~invalidate_bits;\n"
+    "    tt_kept_[i] &= ~invalidate_bits;  // tt-android F22\n"),
+    prelude="// tt-android F22: in the runtime library (xmemory.cpp, android_gpu_driver.cpp).\n"
+            "extern \"C\" std::atomic<uint32_t> tt_physical_memory_changes;\n"
+            "extern \"C\" std::atomic<int> tt_keep_shapes;\n"
+            "extern \"C\" std::atomic<int> tt_keep_shapes_state;",
+    includes=("#include <algorithm>", "#include <atomic>", "#include <bit>", "#include <cstdlib>",
+              "#include <cstring>", "#include <rex/logging/macros.h>"))
+edit("src/graphics/primitive_processor.cpp", (
+    "    if (!shared_memory_.RequestRange(guest_index_base, guest_index_buffer_needed_bytes)) {\n",
+    "    if (!shared_memory_.RequestRange(guest_index_base, guest_index_buffer_needed_bytes,\n"
+    "                                     true)) {  // tt-android F22\n"))
+edit("src/graphics/vulkan/shared_memory.cpp", (
+    "      std::memcpy(upload_buffer_mapping,\n"
+    "                  memory().TranslatePhysical(upload_range_start << page_size_log2()),\n",
+    "      TtUploaded(upload_range_start, uint32_t(upload_buffer_size >> page_size_log2()),  // F22\n"
+    "                 memory().TranslatePhysical(upload_range_start << page_size_log2()));\n"
+    "      std::memcpy(upload_buffer_mapping,\n"
+    "                  memory().TranslatePhysical(upload_range_start << page_size_log2()),\n"))
+edit(CP, (
+    "      if (!shared_memory_->RequestRange(vfetch_constant.address << 2, vfetch_constant.size << 2)) {\n",
+    "      if (!shared_memory_->RequestRange(vfetch_constant.address << 2, vfetch_constant.size << 2,\n"
+    "                                        true)) {  // tt-android F22\n"), (
+    "    if (REXCVAR_GET(clear_memory_page_state) && shared_memory_) {\n"
+    "      shared_memory_->SetSystemPageBlocksValidWithGpuDataWritten();\n",
+    "    if (shared_memory_) {\n"
+    "      shared_memory_->TtEndFrame();  // tt-android F22\n"))
+# Count taking, freeing and reprotecting physical memory.
+path = sdk / "src/system/xmemory.cpp"
+text = path.read_text()
+for name, old, new in (
+        [(n, "  return true;\n}\n", "  ++tt_physical_memory_changes;  // tt-android F22\n  return true;\n}\n")
+         for n in ("Alloc", "AllocFixed", "AllocRange")] +
+        [(n, "  auto global_lock = global_critical_region_.Acquire();\n",
+          "  auto global_lock = global_critical_region_.Acquire();\n"
+          "  ++tt_physical_memory_changes;  // tt-android F22\n")
+         for n in ("Decommit", "Release", "Protect")]):
+    start = text.find(f"\nbool PhysicalHeap::{name}(")
+    end = text.find("\n}\n", start) + 3
+    if start < 0 or text[start:end].count(old) != 1:
+        sys.exit(f"F22: PhysicalHeap::{name} not as expected (SDK changed?)")
+    text = text[:start] + text[start:end].replace(old, new) + text[end:]
+if text.count("\nPhysicalHeap::PhysicalHeap()") != 1:
+    sys.exit("F22: PhysicalHeap constructor not found")
+text = text.replace("\nPhysicalHeap::PhysicalHeap()",
+                    "\n// tt-android F22: read by SharedMemory::TtEndFrame.\n"
+                    "extern \"C\" __attribute__((visibility(\"default\"))) std::atomic<uint32_t>\n"
+                    "    tt_physical_memory_changes{0};\n"
+                    "\nPhysicalHeap::PhysicalHeap()")
+if "#include <atomic>" not in text:
+    text = text.replace("#include", "#include <atomic>\n#include", 1)
+path.write_text(text)
+done.append("F22 shapes kept between frames (switch in the back-button menu)")
 
 print("\n".join(done))
