@@ -130,7 +130,6 @@ public final class LauncherActivity extends Activity {
         board.setRunning(true);
         if (!busy) { loadDrivers(); refresh(); }
         showTitleCard();
-        LogUpload.send(this, false, this::say);
         if (!updateChecked) { updateChecked = true; checkForUpdate(false); }
     }
 
@@ -370,9 +369,6 @@ public final class LauncherActivity extends Activity {
                 () -> { settings.showFps = !settings.showFps; changed(); });
         settingRow(card, R.drawable.sb_passes, "Hidden passes", Settings.HIDDEN_PASS_LABELS[settings.hiddenPasses],
                 () -> { settings.hiddenPasses = 1 - settings.hiddenPasses; changed(); });
-        settingRow(card, R.drawable.sb_perflog, "Test: less copying", settings.lessCopying
-                        ? "On (may be faster; look for wrong pictures and crackling)" : "Off (normal)",
-                () -> { settings.lessCopying = !settings.lessCopying; changed(); });
     }
 
     private void driverRows(LinearLayout card) {
@@ -393,18 +389,21 @@ public final class LauncherActivity extends Activity {
     }
 
     private void logRows(LinearLayout card) {
-        settingRow(card, R.drawable.sb_perflog, "Performance log", onOff(settings.perfLog),
+        settingRow(card, R.drawable.sb_perflog, "Performance log", settings.perfLog
+                        ? "On: for tests only, it slows the game" : "Off",
                 () -> { settings.perfLog = !settings.perfLog; changed(); });
+        settingRow(card, R.drawable.sb_send, "Send logs", LogUpload.ready(this)
+                        ? "Press to send the newest session and any not sent yet" : "Needs a GitHub key first",
+                () -> { if (LogUpload.ready(this)) LogUpload.send(this, this::say); else logKeyDialog(); });
+        settingRow(card, R.drawable.sb_perflog, "GitHub key", LogUpload.toGitHub(this)
+                ? "Saved on this device" : "None", this::logKeyDialog);
         settingRow(card, R.drawable.sb_export, "Export logs", "Save a zip on this device", this::exportLogs);
         settingRow(card, R.drawable.sb_send, "Backup: logs to your PC", LogUpload.toPc(this)
                         ? "On: over Wi-Fi, when GitHub doesn't work" : "Off",
                 () -> {
                     LogUpload.setToPc(this, !LogUpload.toPc(this));
                     refresh();
-                    if (LogUpload.toPc(this)) LogUpload.send(this, true, this::say);
                 });
-        settingRow(card, R.drawable.sb_send, "Send logs to GitHub", LogUpload.toGitHub(this)
-                ? "On: each session goes to your private log repository" : "Off: needs a GitHub key", this::logKeyDialog);
     }
 
     private void appRows(LinearLayout card) {
@@ -573,18 +572,17 @@ public final class LauncherActivity extends Activity {
         box.setPadding(dp(20), 0, dp(20), 0);
         box.addView(key);
         AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle("Send logs to GitHub")
-                .setMessage("Each finished session's logs go to the private repository " + LogUpload.REPO
-                        + ". Paste a fine-grained key that can write only that repository.")
+                .setTitle("GitHub key for logs")
+                .setMessage("Send logs puts them in the private repository " + LogUpload.REPO
+                        + ", only when you press it. Paste a fine-grained key that can write only that repository.")
                 .setView(box)
-                .setPositiveButton(on ? "Send now" : "Save", (d, w) -> {
+                .setPositiveButton("Save", (d, w) -> {
                     String k = key.getText().toString().trim();
                     if (!k.isEmpty()) LogUpload.setKey(this, k);
                     refresh();
-                    LogUpload.send(this, true, this::say);
                 })
                 .setNegativeButton("Cancel", null);
-        if (on) b.setNeutralButton("Turn off", (d, w) -> { LogUpload.setKey(this, ""); refresh(); });
+        if (on) b.setNeutralButton("Remove", (d, w) -> { LogUpload.setKey(this, ""); refresh(); });
         b.setOnDismissListener(d -> hideSystemBars());
         b.show();
     }

@@ -18,9 +18,10 @@ import java.util.Map;
  * whether the chip is throttling.
  */
 final class ThreadMonitor extends Thread {
-    private static final long INTERVAL_MS = 5000;  // first pass after 1 s so priorities apply early
+    private static final long INTERVAL_MS = 5000;
     private final File out;
     private volatile boolean running = true;
+    private boolean gpuHidden;
     private final Map<String, Long> lastTicks = new HashMap<>();
     private final long clockTicks = 100;  // USER_HZ on Android
 
@@ -57,7 +58,6 @@ final class ThreadMonitor extends Thread {
                     if (f.length < 37) continue;
                     long ticks = Long.parseLong(f[11]) + Long.parseLong(f[12]);  // utime + stime
                     String key = t.getName();
-                    if (!lastTicks.containsKey(key)) boost(Integer.parseInt(key), name);
                     Long prev = lastTicks.put(key, ticks);
                     if (prev == null) continue;
                     double pct = (ticks - prev) * 100.0 / clockTicks / (INTERVAL_MS / 1000.0);
@@ -80,27 +80,15 @@ final class ThreadMonitor extends Thread {
         }
     }
 
-    /** Raise priority of the threads that matter; Android lets an app do this for its own threads. */
-    private static void boost(int tid, String name) {
-        int prio;
-        if (name.startsWith("Audio Worker") || name.startsWith("XMA Decoder")) {
-            prio = android.os.Process.THREAD_PRIORITY_URGENT_AUDIO;        // -19
-        } else if (name.startsWith("GPU Commands") || name.startsWith("XThread")
-                || name.startsWith("Main XThread")) {
-            prio = android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY;      // -8
-        } else {
-            return;
-        }
-        try {
-            android.os.Process.setThreadPriority(tid, prio);
-        } catch (RuntimeException ignored) { }
-    }
-
     /** Adreno load and clock (kgsl); empty when the kernel hides them. */
-    private static String gpuBusy() {
+    private String gpuBusy() {
+        if (gpuHidden) return "GPU: ?";
         String busy = GameFiles.readFile(new File("/sys/class/kgsl/kgsl-3d0/gpu_busy_percentage")).trim();
         String clk = GameFiles.readFile(new File("/sys/class/kgsl/kgsl-3d0/clock_mhz")).trim();
-        if (busy.isEmpty() && clk.isEmpty()) return "GPU: ?";
+        if (busy.isEmpty() && clk.isEmpty()) {
+            gpuHidden = true;  // asking again would only fill Android's log with refusals
+            return "GPU: ?";
+        }
         return "GPU: " + (busy.isEmpty() ? "?" : busy) + (clk.isEmpty() ? "" : " @ " + clk + " MHz");
     }
 

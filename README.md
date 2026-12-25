@@ -225,8 +225,8 @@ recommended settings (720p, FXAA, Turnip Gen8 V39, Hidden passes Skipped):
 | **Show FPS** | Off · On | Small FPS counter in the corner. No real cost. |
 | **GPU driver** | System · imported drivers | On the Thor, Turnip Gen8 V38/V39 are the fastest; Qualcomm's own driver measured much slower there in early builds (~25 FPS) with graphical errors. On the Retroid Pocket Duo it's the other way round: the system driver is the one that works (the Turnip builds tried crash at the first serve). |
 | **Hidden passes** | Skipped · Drawn | *Skipped* leaves out rendering work that had no visible effect in testing and copies finished images straight into textures. Over several builds these shortcuts took Thor rallies from around 40 FPS to 60 (not measured as one on/off comparison); *Drawn* turns them all off. It was checked in a few venues and modes only, so if anything looks wrong, set **Drawn** and compare, and please report it. |
-| **Performance log** | Off · On | Records a performance profile for problem reports. Leave it off for normal play. |
-| **Send logs to GitHub** | Off · On | For the project's owner: sends each finished session's logs to his private log repository. Off unless a GitHub key for that repository is entered; without one the app never goes online. |
+| **Performance log** | Off · On | Records a performance profile for problem reports. Leave it off for normal play: on the Retroid Pocket Duo it takes about half a processor core. |
+| **Send logs** | Button | For the project's owner: sends the newest session's logs, and any not sent yet, to his private log repository. Only when pressed, and only with a **GitHub key** for that repository. |
 
 Always on (not settings): the game's own 60 FPS cap (on a 60 Hz screen mode where the device has
 one), graphics programs prepared completely before first use (no missing objects; they're saved,

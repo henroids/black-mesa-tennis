@@ -53,11 +53,11 @@ public final class GameActivity extends SDLActivity {
         // The "Loading main menu" screen (drawn natively) uses the start screen's pixel font.
         File uiFont = copyAsset("fonts/Silkscreen-Regular.ttf", new File(getFilesDir(), "Silkscreen-Regular.ttf"));
         if (uiFont != null) setEnv("TT_UI_FONT", uiFont.getAbsolutePath());
+        File logs = GameFiles.logsDir(this);
+        logs.mkdirs();
+        archivePreviousRun(logs);
         if (settings.perfLog) {
             // Native sampling profiler: writes logs/profile.txt every 10 seconds.
-            File logs = GameFiles.logsDir(this);
-            logs.mkdirs();
-            archivePreviousRun(logs);
             setEnv("TT_PROFILE", logs.getAbsolutePath());
             copySymbolLists(new File(logs, "syms"));
         }
@@ -80,6 +80,8 @@ public final class GameActivity extends SDLActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         chooseScreenRefresh(Settings.FPS);
         super.onCreate(savedInstanceState);
+        priority = new ThreadPriority();
+        priority.start();
         if (settings.perfLog) {
             GameFiles.logsDir(this).mkdirs();
             monitor = new ThreadMonitor(GameFiles.logsDir(this));
@@ -88,6 +90,7 @@ public final class GameActivity extends SDLActivity {
     }
 
     private ThreadMonitor monitor;
+    private ThreadPriority priority;
 
     /** SDL asks for "any orientation" when the game window opens, which allowed portrait (and
      *  a flicker and stutter while the screen turned). Always landscape, either way up. */
@@ -324,6 +327,7 @@ public final class GameActivity extends SDLActivity {
         // silently switch back to the system driver.
         new File(DriverManager.root(this), "custom-driver-starting").delete();
         if (monitor != null) monitor.shutdown();
+        if (priority != null) priority.shutdown();
         startActivity(home);
         // End the game process right away instead of running the native shutdown.
         android.os.Process.killProcess(android.os.Process.myPid());
@@ -351,6 +355,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onDestroy() {
         if (monitor != null) monitor.shutdown();
+        if (priority != null) priority.shutdown();
         super.onDestroy();
         // The game runs in its own ":game" process. End it when the game closes so the
         // next launch starts clean (fresh runtime, freshly chosen GPU driver).

@@ -2,7 +2,7 @@
 
 This is a briefing for an AI assistant (or developer) picking up this project. It covers
 the goal, how the build works, every reference project, what has been tried, what each
-test showed, and where things stand now. Last updated 2026-12-24 (build **v114**; v116 and v117 on test in branch `updates`).
+test showed, and where things stand now. Last updated 2026-12-25 (build **v114**; v116 and v117 on test in branch `updates`).
 
 ---
 
@@ -75,7 +75,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19, F21 + diagnostics D1–D5 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19 + diagnostics D1–D5 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -222,7 +222,9 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v116** (branch `updates`) | Auto update and the split into app and game pack (see "Decided"). MCLA's repository has disappeared, so the parts used are in `third_party/mcla` now; before that a fresh install could no longer work. | GitHub builds it (6 min, 35 MB, pack abi `db7b524423e61c49`). Runs on the Duo (owner, 2026-12-24) |
 | **v117** (branch `updates`) | The build number on the home screen, next to the title; a press checks for updates (owner). F21 again, now a **test that is off by default** (Settings › Graphics › "Test: less copying", `--clear_memory_page_state=false`). Also new: it goes on refreshing every frame until 300 frames after physical memory was last allocated, freed or reprotected. | Waiting for the owner: on the Duo one match with it off and one with it on, then the Thor; a second venue and other players once. Default only if picture and sound are right in several matches on both and the frame rate gains |
 | **v118** (never published) | Updates and logs over the home Wi-Fi, from Fisticuffs build 54. Asked the PC first, as GitHub was suspended. | Server, search, download and log sending tested against each other on Linux (Mono) |
-| **v119** (branch `updates`) | GitHub first again; the Wi-Fi way only as a backup. | Compiles; Wi-Fi part not tried on Windows or a device with this app |
+| **v119** (never published) | GitHub first again; the Wi-Fi way only as a backup. | Compiles; Wi-Fi part not tried on Windows or a device with this app |
+| **v120** (branch `updates`) | Chosen by the owner from `Ideas from Fisticuffs` (2026-12-25): logs are sent only when he presses **Send logs**; Performance log off by default (new pref key, so it is off once for everyone); `ThreadPriority.java` raises thread priorities in every session (was in `ThreadMonitor`, so only with the log on); F21 removed. **The unnamed profiler thread shows as `SDLThread`** (the busier one of the two): 47% of a core of 272% on the Duo. Name it (`pthread_setname_np` in `tt_profiler.cpp`) the next time a new game pack is needed anyway. | Before (Duo, profiler on): median 50.7 FPS, app CPU 272% of a core, ~82 °C after 15 min. With the log off, FPS is still in `tabletennis.log` |
+| *Next* | F22 = Fisticuffs' `refresh-when-needed.patch` (keeps vertices and indices only, never textures) behind a switch that is off. Duo now: ~340 uploads per frame, `mprotect` 19% of the graphics thread. Then, if needed: textures-in-use (needs plug-in function names in the profile), core affinity. Ideas 6 don't apply, except Turnip `noearlypreamble` as its own test | — |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest

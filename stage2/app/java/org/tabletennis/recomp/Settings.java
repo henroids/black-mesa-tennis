@@ -28,8 +28,7 @@ final class Settings {
     int resolution = 0;
     int aa = 1;
     boolean showFps = true;
-    boolean lessCopying = false; // test F21: guest memory uploaded again only after it changed
-    boolean perfLog = true; // thread monitor + sampling profiler (logs/profile.txt)
+    boolean perfLog = false; // for tests only: takes about half a core on the Duo; // thread monitor + sampling profiler (logs/profile.txt)
 
     static Settings load(Context context) {
         SharedPreferences p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -37,8 +36,7 @@ final class Settings {
         s.resolution = clamp(p.getInt("resolution", 0), RESOLUTION_LABELS.length);
         s.aa = clamp(p.getInt("aa", 1), AA_LABELS.length);
         s.showFps = p.getBoolean("show_fps", true);
-        s.lessCopying = p.getBoolean("test_f21", false);
-        s.perfLog = p.getBoolean("perf_log", true);
+        s.perfLog = p.getBoolean("performance_log", false);
         s.hiddenPasses = clamp(p.getInt("hidden_passes", 0), HIDDEN_PASS_LABELS.length);
         return s;
     }
@@ -48,8 +46,7 @@ final class Settings {
                 .putInt("resolution", resolution)
                 .putInt("aa", aa)
                 .putBoolean("show_fps", showFps)
-                .putBoolean("test_f21", lessCopying)
-                .putBoolean("perf_log", perfLog)
+                .putBoolean("performance_log", perfLog)
                 .putInt("hidden_passes", hiddenPasses)
                 .commit();
     }
@@ -61,7 +58,6 @@ final class Settings {
                 + " | Show FPS: " + (showFps ? "On" : "Off")
                 + " | GPU driver: " + driver
                 + " | Hidden passes: " + HIDDEN_PASS_LABELS[hiddenPasses]
-                + " | Test, less copying: " + (lessCopying ? "On" : "Off")
                 + " | Performance log: " + (perfLog ? "On" : "Off");
     }
 
@@ -86,7 +82,6 @@ final class Settings {
         args.add("--vulkan_pipeline_creation_threads=4");
         args.add("--protect_zero=false");
         args.add("--gpu_allow_invalid_fetch_constants=true");
-        if (lessCopying) args.add("--clear_memory_page_state=false");
         // Present from the UI thread: otherwise the GPU command thread painted and waited
         // for the display's next refresh on every guest frame.
         args.add("--host_present_from_non_ui_thread=false");

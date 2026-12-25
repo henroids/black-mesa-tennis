@@ -20,13 +20,11 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Sends each finished session's logs to the owner's private log repository on GitHub, so a run
- * can be looked at without a computer. If that fails, and he turned it on, his PC on the same
- * Wi-Fi gets them (PcShare). Both are off until turned on in Settings > Logs; GitHub needs a
+ * Sends the logs of the newest session, and of those not sent yet, to the owner's private log
+ * repository on GitHub, so a run can be looked at without a computer. Only when he presses the
+ * button. If GitHub fails, and he turned it on, his PC on the same Wi-Fi gets them (PcShare). GitHub needs a
  * fine-grained GitHub key that may write that one repository, kept only in this app's private
- * preferences on this device. Each session goes up once, as
- * logs/<device model>-<session end>.zip; one that fails is tried again next time the
- * start screen shows. The idea comes from Sunflower Seeds Native (LogUpload).
+ * preferences on this device. The zip is logs/<device model>-<session end>.zip. The idea comes from Sunflower Seeds Native (LogUpload).
  */
 final class LogUpload {
     static final String REPO = "henroids/black-mesa-tennis-logs";
@@ -53,26 +51,24 @@ final class LogUpload {
         prefs(c).edit().putString("key", key.trim()).apply();
     }
 
-    /** Sends the last session if it's finished and wasn't sent yet. again: send it even so. */
-    static void send(Context context, boolean again, Report report) {
+    static boolean ready(Context c) { return toGitHub(c) || toPc(c); }
+
+    static void send(Context context, Report report) {
         Context c = context.getApplicationContext();
-        if (!toGitHub(c) && !toPc(c) || busy) return;
-        File session = new File(GameFiles.logsDir(c), "tabletennis.log");
-        long ended = session.lastModified();
+        if (!ready(c) || busy) return;
+        long ended = new File(GameFiles.logsDir(c), "tabletennis.log").lastModified();
         long sent = prefs(c).getLong("sent", 0);
-        if (ended == 0) { if (again) report.say("No session to send yet."); return; }
-        if (!again && ended <= sent) return;
-        if (gameRunning(c)) { if (again) report.say("Close the game first."); return; }
+        if (ended == 0) { report.say("No session to send yet."); return; }
+        if (gameRunning(c)) { report.say("Close the game first."); return; }
         busy = true;
         String key = prefs(c).getString("key", "");
-        if (again) report.say("Sending logs…");
+        report.say("Sending logs…");
         new Thread(() -> {
             String error = upload(c, key, ended, sent);
             if (error == null) prefs(c).edit().putLong("sent", Math.max(ended, sent)).apply();
             UI.post(() -> {
                 busy = false;
-                report.say(error == null ? "Logs sent." : "Logs not sent: " + error
-                        + (again ? "." : ". Trying again next time."));
+                report.say(error == null ? "Logs sent." : "Logs not sent: " + error + ".");
             });
         }, "tt-log-upload").start();
     }

@@ -440,10 +440,14 @@ went from ~45 to ~35 FPS).
   Wait). The game is now always capped at 60.
 - **v104** adds a log line for any shader build, pipeline creation or controller rumble call
   that takes 15 ms or more, to find the first-serve stutter.
-- **v115, v117 (on test):** a change from Henry's Fight Night port, Fisticuffs. The
+- **v115, v117 (dropped):** a change from Henry's Fight Night port, Fisticuffs. The
   SDK uploads nearly everything again every frame; with this, only what changed. v115 had it always
   on, but Fisticuffs then showed a damaged texture and crackling sound on the Duo, so since v117
-  it's a Test option that is off.
+  it was a Test option that is off. Taken out in v120: Fisticuffs has a safer one that keeps no
+  textures.
+- **v120:** the profiler was on by default, and on the Duo its own thread took 47% of a core in
+  matches (17% of the app's whole load). It hid under the name `SDLThread`. The Performance log is
+  off by default now, and the higher thread priorities no longer depend on it.
 
 ---
 

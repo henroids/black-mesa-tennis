@@ -75,7 +75,7 @@ git checkout main && git pull                            # back to the newest bu
 
 For when GitHub can't be reached. `bash ~/black-mesa-tennis/stage2/tt_android_stage2.sh --wifi`
 also puts the app in `Downloads\App updates` and opens a window there. While it is open, the app on
-a device in the same Wi-Fi finds your PC, offers the update, and sends its logs there if **Settings →
+a device in the same Wi-Fi finds your PC, offers the update, and sends its logs there (**Send logs**) if **Settings →
 Logs → Backup: logs to your PC** is on. Windows asks once for permission to open port 28654 to your
 own network. Close the window on Wi-Fi that isn't yours.
 
