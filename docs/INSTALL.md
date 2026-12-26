@@ -107,8 +107,8 @@ There are two ways. **Take the Windows installer:** it also gets the app and put
 
 ![The installer, ready to build](installer.png)
 
-1. **Download it.** Open [Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/blob/main/Install-Table-Tennis.cmd) and click the **download button** at the top right of the file, the arrow pointing down (*Download raw file*). It is
-   one small file. If your browser warns about it, choose to keep it.
+1. **Download [Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/releases/latest/download/Install-Table-Tennis.cmd)**, one small file. It is also on the [Releases](https://github.com/henroids/black-mesa-tennis/releases/latest) page.
+   If your browser warns about it, choose to keep it.
 2. **Double-click it.** Does Windows say that it protected your PC? Click **More info**, then **Run anyway**: that comes up for files from the internet without a
    paid signature. A small text window opens, and then the installer. Leave both open.
 3. **Follow the big green button.** It always shows the next step:

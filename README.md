@@ -159,7 +159,7 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 
 **[The step-by-step guide](docs/INSTALL.md)** has every click. In short:
 
-1. **On the PC, once:** open the Windows installer, **[Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/blob/main/Install-Table-Tennis.cmd)**, click its download button (*Download raw file*) and double-click the file. It
+1. **On the PC, once:** download the Windows installer, **[Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/releases/latest/download/Install-Table-Tennis.cmd)**, and double-click it. It
    installs Ubuntu if you need it, asks for your disc image, makes your game pack, and puts everything for your device into one folder, `Table Tennis` in Downloads. ([By hand, or on Ubuntu](docs/BUILDING.md).)
 2. **On the device:** copy that folder to it, install the app from it, and choose your disc image and the game pack in the app.
 3. **Snapdragon 8 Gen 2:** import a Turnip driver under **Settings → GPU driver**.

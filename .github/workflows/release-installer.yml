@@ -1,0 +1,32 @@
+# Keeps the Windows installer of the newest release up to date: attaches Install-Table-Tennis.cmd
+# whenever it changes, and after every new release of the app. The app's updater only looks at .apk files.
+name: Release installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Install-Table-Tennis.cmd
+      - .github/workflows/release-installer.yml
+  workflow_run:
+    workflows: [Release app]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --json tagName --jq .tagName)"
+          gh release upload "$tag" Install-Table-Tennis.cmd --clobber
+          echo "Install-Table-Tennis.cmd is in $tag"
