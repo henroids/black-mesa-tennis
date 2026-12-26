@@ -11,6 +11,7 @@ A briefing for the next chat (or developer), so that Henry, the owner, doesn't h
 | **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 55 to 59 in matches (v120, v122) |
 | **Never tested** | v123 and v124 on any device (v120 with better logs and less leftover code). Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
 | **To look at in the next Duo log** | `load.txt`: the graphics thread's load, and whether its priority is -8. Up to v122 the log couldn't show whether the higher priority of v120 is really in force |
+| **Installer** | Edit `Install-Table-Tennis.cmd` itself (keep CRLF and plain ASCII). The guide links the copy attached to release v124: after a change, `gh release upload v124 Install-Table-Tennis.cmd --clobber`. Tested with Mono and a pretend `wsl`; no full build with it on real Windows is on record |
 | **Branches** | Only `main` is needed. `renderer`, the renderer experiment, may be deleted: its results are in [PERFORMANCE.md](docs/PERFORMANCE.md#a-renderer-of-its-own-what-was-measured) and its last commit was `1262a42` |
 
 **Where things are written:** results in [docs/TESTS.md](docs/TESTS.md), changes and log lines in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), costs and ideas in
@@ -83,8 +84,9 @@ stage2/
     GameActivity.java          sets TT_* env vars, writes sessions.txt, archives runs
     LogExporter.java, LogUpload.java, ThreadMonitor.java, DriverManager.java, GameFiles.java
 tools/use_version.sh    switch to an earlier build by number
-Install-Table-Tennis.cmd + tools/installer/install.ps1   Windows installer (WSL check, ISO picker,
-                        root apt install, clone/pull, stage 1 + 2, opens Downloads)
+Install-Table-Tennis.cmd   Windows installer, one file: a few batch lines, the window (C#, compiled by
+                        PowerShell's Add-Type, so C# 5 only) and fonts + logo as base64. Installs
+                        WSL's Ubuntu, picks the ISO, root apt install, clone/pull of main, stage 1 + 2
 assets/                 README images (original artwork only, never game assets)
 docs/BUILDING.md        user-facing build guide + troubleshooting
 .github/ISSUE_TEMPLATE/ problem-report template (asks for logs, forbids game files)
@@ -327,7 +329,7 @@ Only if he takes the project up again, in this order:
 - **UI look (owner, 2026-12-22):** the app's start screen, in-game pop-up, title card and loading
   screen use the "Scoreboard" look and layout of his Sunflower Seeds Native app (`Board.java`):
   Home (game card, status boxes) + Settings (sections left, rows right). The Windows installer
-  still has the older black GamePocket look.
+  has the same look since 2026-12-26 (he picked it from three drawings; the disc box shows the file's name).
 - **Clean up as you go (owner's standing rule).** When an experiment is finished, remove its code,
   env switches, launcher rows and counters in the same build that reports the result. Keep only
   fixes that measurably help and the diagnostics we actually read. Don't let dead code pile up.

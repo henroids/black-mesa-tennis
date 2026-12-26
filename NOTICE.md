@@ -15,8 +15,7 @@ recompile it locally on your own machine.
 | [ReXGlue SDK](https://github.com/rexglue/rexglue-sdk) by Tom Clay, portions derived from the [Xenia](https://xenia.jp) project | BSD-3-Clause | Recompiler and runtime, downloaded at build time. `stage2/native/patch_sdk_vulkan_fixes.py` applies local fixes and diagnostics to it (upstream issues #441, #456, #507 referenced). | [licenses/ReXGlue-BSD-3-Clause.txt](licenses/ReXGlue-BSD-3-Clause.txt) |
 | [SDL3](https://libsdl.org) | zlib | Fetched at build time | [licenses/SDL3-zlib.txt](licenses/SDL3-zlib.txt) |
 | [libadrenotools](https://github.com/bylaws/libadrenotools) | BSD-2-Clause | Fetched at build time | [licenses/libadrenotools-BSD-2-Clause.txt](licenses/libadrenotools-BSD-2-Clause.txt) |
-| GamePocket font by mumchristmas | SIL Open Font License 1.1 | `tools/installer/` | [GamePocket-OFL.txt](tools/installer/GamePocket-OFL.txt) |
-| Silkscreen (Jason Kottke), VT323 (Peter Hull), Space Grotesk (Florian Karsten) fonts | SIL Open Font License 1.1 | `stage2/app/assets/fonts/` | the `*-OFL.txt` files there |
+| Silkscreen (Jason Kottke), VT323 (Peter Hull), Space Grotesk (Florian Karsten) fonts | SIL Open Font License 1.1 | `stage2/app/assets/fonts/`; Western letters only and renamed in `Install-Table-Tennis.cmd` | the `*-OFL.txt` files there |
 | [Sunflower Seeds Native](https://github.com/henroids/sunflower-seeds-native) (start-screen look, bulb icons, log sending) | GPL-3.0-or-later | `stage2/app/java/`, `stage2/app/res/drawable-nodpi/sb_*.png` | [LICENSE](LICENSE) |
 | [Fisticuffs](https://github.com/henroids/fisticuffs) (updater, game pack, Wi-Fi backup) | Apache-2.0 | `Updater.java`, `GamePack.java` and `PcShare.java` in `stage2/app/java/`, `tools/home-share.ps1`, `.github/workflows/release-app.yml` | [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) |
 

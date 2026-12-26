@@ -36,7 +36,7 @@ Title ID `545407DF`; it stops early if the ISO isn't supported), extracts the fi
 recompiler needs from it, recompiles the game code and builds the native libraries.
 It takes 1–2 hours. Re-running it is safe; finished steps are skipped.
 
-It needs at least 40 GB free. Everything it creates lives in `~/tt-android/`. Your ISO is only read. `JOBS=2` in front of the command makes it use less memory.
+It needs about 20 GB free (on Ubuntu without Windows the script insists on 40). Everything it creates lives in `~/tt-android/`. Your ISO is only read. `JOBS=2` in front of the command makes it use less memory.
 
 ## 4. Stage 2 (each update)
 

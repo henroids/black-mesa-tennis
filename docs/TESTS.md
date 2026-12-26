@@ -223,6 +223,7 @@ Calibrating the sticks on the device fixed it. A correction inside the app (buil
 - **Turnip on the Duo** since build 102, apart from 50 seconds with Gen8 V39 on December 7.
 - **Other graphics chips** than Adreno 740 and 722. A Xiaomi Mi Mix 3 (Adreno 630) can install the app, but nobody has played on it.
 - **The backup over Wi-Fi,** on Windows or with a device.
+- **A whole first build with the new Windows installer** (December 26). It was only run against a pretend Ubuntu.
 
 ## How it is measured
 

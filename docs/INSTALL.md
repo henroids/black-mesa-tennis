@@ -65,7 +65,7 @@ It has been played on three devices: see [the test results](TESTS.md).
 | **System** | Windows 11 with Ubuntu inside it (WSL2). Windows 10 and plain Ubuntu 24.04 should do, but weren't tried |
 | **Processor** | 64-bit from Intel or AMD |
 | **Memory** | With less than 12 GB for Ubuntu, the build uses fewer processor cores and takes longer |
-| **Free space** | At least **40 GB**, or the build doesn't start; 80 is recommended. The disc image comes on top |
+| **Free space** | About **20 GB** on drive C:. The finished build folder is 6.7 GB; Ubuntu, its tools and temporary files come on top. So does the disc image |
 | **Internet** | For the build tools, several GB the first time |
 
 ### The driver
@@ -84,8 +84,9 @@ There is nothing to do: the build checks your disc image itself, near its beginn
 
 ## 3. Get the PC ready
 
-You need Ubuntu inside Windows, once. **The installer from [step 4](#4-make-the-game-pack) can do this for you** with
-**Install Ubuntu (WSL)**. By hand it goes like this:
+**With the Windows installer there is nothing to do here:** go on to [step 4](#4-make-the-game-pack). It installs Ubuntu for you if it is missing.
+
+Only for the manual way, you need Ubuntu inside Windows, once:
 
 1. Click **Start**, type `powershell`, right-click **Windows PowerShell** and choose **Run as administrator**. Say **Yes**.
 2. Copy this line, paste it with a right click, and press Enter:
@@ -100,26 +101,36 @@ It worked when you see a window with a line that ends in `$`.
 
 ## 4. Make the game pack
 
+There are two ways, with the same result. **Take the Windows installer** unless you like typing commands or use Ubuntu without Windows.
+
 ### The easy way: the Windows installer
 
-1. On [the project's page](https://github.com/henroids/black-mesa-tennis), choose **Code**, then **Download ZIP**. Unzip it anywhere.
-2. Double-click **`Install-Table-Tennis.cmd`** in it. A window with a menu opens. Use the arrow keys and Enter, or the mouse (one click
-   selects, a second one starts).
-3. Is there a line **Install Ubuntu (WSL)**? Choose it, say **Yes**, and restart Windows if it asks. Finish Ubuntu's first start (user
-   name and password), and open the installer again.
-4. Choose **Game disc** and pick your disc image. It says: *Disc chosen. It is only read, never modified.*
-5. Choose **Build APK**. Leave the window open and the PC awake. The first time takes 1 to 2 hours or more. If you have to stop: start
-   it again later, and it skips what is finished.
+![The installer, ready to build](installer.png)
 
-| You see | What happens |
+1. **Download [Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/releases/download/v124/Install-Table-Tennis.cmd)**, one small file. If your browser warns about it, choose to keep it.
+2. **Double-click it.** Does Windows say that it protected your PC? Click **More info**, then **Run anyway**: that comes up for files from the internet without a
+   paid signature. A small text window opens, and then the installer. Leave both open.
+3. **Follow the big green button.** It always shows the next step:
+
+   | The button says | What to do |
+   |---|---|
+   | **Install Ubuntu** | Only if you don't have it. Press it and say **Yes**. Restart Windows if it asks. Ubuntu then wants a new **user name** (small letters, no spaces) and a **password**; nothing shows while you type the password, and that is normal. Then open the installer again |
+   | **Choose disc** | Press it and pick your disc image. Its name appears under **Game disc**. To take another one later, press that box |
+   | **Build** | Press it, and leave the window open and the PC awake. The first time takes 1 to 2 hours or more |
+   | **Open folder** | Done: *Your game pack is ready*. **`TableTennis-game.zip` is in your Downloads folder** |
+
+While it builds, the bar and the lines below it show how far it is:
+
+| Step | What happens |
 |---|---|
-| `Build tools` | Installs what is needed to build |
-| `Getting the latest version` | Downloads this project |
-| `Stage 1: checking your disc, recompiling` | Checks the disc image and translates the game. The long one |
-| `Stage 2: building the APK` | Makes the app and the game pack |
-| **`Done`** | **`TableTennis-game.zip` is in your Windows Downloads folder** |
+| 1 of 4 | Installs the build tools in Ubuntu |
+| 2 of 4 | Downloads this project |
+| 3 of 4 | Checks your disc and translates the game. The long one, with a count such as *414 of 1180* near its end |
+| 4 of 4 | Makes the game pack |
 
-Next to it is a `TableTennis.apk` made on your PC. Take the app from [Releases](https://github.com/henroids/black-mesa-tennis/releases)
+You can stop with **Stop** and go on another day: finished steps are skipped.
+
+Next to the game pack is a `TableTennis.apk` made on your PC. Take the app from [Releases](https://github.com/henroids/black-mesa-tennis/releases)
 instead: only that one can update itself.
 
 ### The manual way
@@ -235,12 +246,14 @@ have. The first one there is 117.
 |---|---|
 | `ISO not found` | The path is wrong. Compare it with the table in [step 4](#the-manual-way), and keep the quotation marks |
 | `ISO check/extract failed` | Not the USA or Europe retail disc of the Xbox 360 game, or a damaged image. Make a new one of your disc |
-| `Need at least 40 GB free` | Free some space on drive C: and start again |
+| `Need at least 40 GB free` | Only on Ubuntu without Windows: the script asks for more than it needs. Free some space and start again |
+| **Free space** is amber, in the installer | Less than 20 GB free on drive C:. The build may stop halfway |
 | `apt install failed` | No internet in Ubuntu, usually. Run `wsl --shutdown` in PowerShell and open Ubuntu again. A VPN can be the reason, too |
 | `CMake 3.25+ is required` | It isn't Ubuntu 24.04. Install that version |
 | `Stage 1 hasn't been run` | Do stage 1 first, up to `Stage 1 complete` |
 | `Killed`, or the window closes in step 9/9 | Not enough memory. Go on more slowly: put `JOBS=2` and a space in front of the line that starts with `bash` |
-| `Stopped at: ...`, in the installer | It names the step. Choose **Build APK** again; finished steps are skipped |
+| *The build stopped*, in the installer | It names the step, and the last lines say why. Press **Try again**; finished steps are skipped |
+| *The installer could not start*, in the text window | [Report it](../README.md#reporting-problems) with a picture of that window, or take [the manual way](#the-manual-way) |
 | `wsl` or `bash` does nothing in PowerShell | Type the line into the **Ubuntu** window |
 | `FAILED` with something else | Start the same line once more. If it stops at the same place, [report it](../README.md#reporting-problems) with the log zip it names |
 

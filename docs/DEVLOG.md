@@ -509,6 +509,10 @@ most likely watched one of those. Now it takes the busiest one, and notes its pr
 was meant to be temporary and still ran several times for every draw. What stays on purpose are the counters and the profiler behind the Performance log.
 - *Result:* not measured; a small saving at best. **The last planned build:** Henry closed the project on December 26, 2026.
 
+**A new Windows installer (no new build of the app).** One file instead of a folder, in the look of the app; Henry picked it from three drawings. It names the next
+step on its button, follows the compiler's count, and can be stopped and continued. The space it asks for went from 40 to 20 GB: Henry's build folder is only 6.7 GB.
+- *Tested:* the window ran on Linux against a pretend Ubuntu: installing it, a whole build, a failure, a stop.
+
 ---
 
 ## What didn't help (and why we're confident)

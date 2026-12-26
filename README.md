@@ -146,15 +146,15 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 | | |
 |---|---|
 | **The game** | Your own retail **Xbox 360** disc of *Rockstar Games presents Table Tennis*, **USA or Europe** (Title ID `545407DF`), as an `.iso` image. The build checks it and stops if it is another version. It is only read |
-| **A PC**, for the game pack | Windows with WSL2, or Ubuntu 24.04, 64-bit. At least **40 GB** free. 1 to 2 hours or more the first time |
+| **A PC**, for the game pack | Windows with WSL2, or Ubuntu 24.04, 64-bit. About **20 GB** free. 1 to 2 hours or more the first time |
 | **A device** | Android 10 or newer, 64-bit ARM, Vulkan, a controller, and about 16 GB free while installing |
 
 ## Installing
 
 **[The step-by-step guide](docs/INSTALL.md)** has every click. In short:
 
-1. **On the PC, once:** **Code → Download ZIP** on this page, unzip, double-click **`Install-Table-Tennis.cmd`**, pick your disc image and choose **Build APK**. It
-   puts your game pack, `TableTennis-game.zip`, into Downloads. ([By hand, or on Ubuntu](docs/BUILDING.md).)
+1. **On the PC, once:** download the Windows installer, **[Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/releases/download/v124/Install-Table-Tennis.cmd)**, and double-click it. It
+   installs Ubuntu if you need it, asks for your disc image, and puts your game pack, `TableTennis-game.zip`, into Downloads. ([By hand, or on Ubuntu](docs/BUILDING.md).)
 2. **On the device:** install the app from [Releases](https://github.com/henroids/black-mesa-tennis/releases), then choose your disc image and the game pack in it.
 3. **Snapdragon 8 Gen 2:** import a Turnip driver under **Settings → GPU driver**.
 4. **Play.**
@@ -260,7 +260,7 @@ wrote and when.
 | `stage1/` | One-time setup: toolchain, ISO check, game recompilation |
 | `third_party/mcla/` | The parts of the MCLA Android port that the build needs |
 | `stage2/` | Builds the app and the game pack: emulator fixes (`native/`), the Android app and launcher (`app/`) |
-| `Install-Table-Tennis.cmd`, `tools/installer/` | Windows installer: your ISO in, APK out |
+| `Install-Table-Tennis.cmd` | The Windows installer, all in one file: your disc image in, the game pack out |
 | `tools/use_version.sh` | Switch to an earlier build (`bash tools/use_version.sh 61`) |
 | `assets/` | Images for this README (original artwork, no game assets) |
 | `docs/INSTALL.md` | Step-by-step guide, from an empty PC to the first match |
@@ -281,7 +281,7 @@ Built on the work of:
 - **[Table-Tennis-Rockstar-PC](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC)** by davidptrssvea: the PC static recompilation this port is based on (MIT).
 - **[ReXGlue SDK](https://github.com/rexglue/rexglue-sdk)**: the recompiler and runtime (derived from the Xenia project).
 - **MCLA Android port** by gabrielbskk (its repository is no longer available; the parts used are in [third_party/mcla](third_party/mcla)): Android build layout and custom driver loading (GPL-3.0).
-- **[libadrenotools](https://github.com/bylaws/libadrenotools)**, **SDL3**, and the fonts **Silkscreen**, **VT323**, **Space Grotesk** and **GamePocket** (SIL OFL).
+- **[libadrenotools](https://github.com/bylaws/libadrenotools)**, **SDL3**, and the fonts **Silkscreen**, **VT323** and **Space Grotesk** (SIL OFL).
 
 This repository is distributed under the **GPL-3.0** ([LICENSE](LICENSE)); details in [NOTICE.md](NOTICE.md).
 
