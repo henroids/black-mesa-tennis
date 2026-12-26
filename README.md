@@ -9,6 +9,12 @@
   built from the community static recompilation and tuned for Snapdragon handhelds such as the <b>AYN Thor</b>.
 </p>
 
+<h3 align="center">
+  <a href="docs/INSTALL.md">Install</a> &nbsp;·&nbsp;
+  <a href="https://github.com/henroids/black-mesa-tennis/releases/latest">Download</a> &nbsp;·&nbsp;
+  <a href="https://github.com/henroids/black-mesa-tennis/issues/new?template=bug_report.md">Report a problem</a>
+</h3>
+
 > [!IMPORTANT]
 > **This repository contains no game code, data or assets, and never will.**
 > You need **your own legally obtained retail copy** of the game, as a disc image (ISO) made from
@@ -203,7 +209,9 @@ The game uses a controller, mapped like an Xbox 360 pad. Extra shortcuts while p
 
 ## Reporting problems
 
-Open an issue with:
+**[Report a problem](https://github.com/henroids/black-mesa-tennis/issues/new?template=bug_report.md)** opens a form (you need a free GitHub account). First see whether it is among the [known issues](#known-issues), or in the guide under
+[When something goes wrong](docs/INSTALL.md#when-something-goes-wrong). What helps:
+
 1. what happened and where (venue, characters, mode), plus a screenshot (L3 + R3);
 2. the device, the driver and the build number from the start screen;
 3. the log zip: leave **Settings → Logs → Performance log** off, make it happen again, then **Export logs** there.
