@@ -101,7 +101,7 @@ It worked when you see a window with a line that ends in `$`.
 
 ## 4. Make the game pack
 
-There are two ways, with the same result. **Take the Windows installer** unless you like typing commands or use Ubuntu without Windows.
+There are two ways. **Take the Windows installer:** it also gets the app and puts everything for your device into one folder. The manual way is for you if you like typing commands or use Ubuntu without Windows.
 
 ### The easy way: the Windows installer
 
@@ -118,21 +118,30 @@ There are two ways, with the same result. **Take the Windows installer** unless 
    | **Install Ubuntu** | Only if you don't have it. Press it and say **Yes**. Restart Windows if it asks. Ubuntu then wants a new **user name** (small letters, no spaces) and a **password**; nothing shows while you type the password, and that is normal. Then open the installer again |
    | **Choose disc** | Press it and pick your disc image. Its name appears under **Game disc**. To take another one later, press that box |
    | **Build** | Press it, and leave the window open and the PC awake. The first time takes 1 to 2 hours or more |
-   | **Open folder** | Done: *Your game pack is ready*. **`TableTennis-game.zip` is in your Downloads folder** |
+   | **Open folder** | Done: *Ready for your device*. **Everything is in the folder `Table Tennis` in your Downloads** |
 
 While it builds, the bar and the lines below it show how far it is:
 
 | Step | What happens |
 |---|---|
-| 1 of 4 | Installs the build tools in Ubuntu |
-| 2 of 4 | Downloads this project |
-| 3 of 4 | Checks your disc and translates the game. The long one, with a count such as *414 of 1180* near its end |
-| 4 of 4 | Makes the game pack |
+| 1 of 5 | Installs the build tools in Ubuntu |
+| 2 of 5 | Downloads this project |
+| 3 of 5 | Checks your disc and translates the game. The long one, with a count such as *414 of 1180* near its end |
+| 4 of 5 | Makes the game pack |
+| 5 of 5 | Puts the folder for your device together, and downloads the app for it |
 
 You can stop with **Stop** and go on another day: finished steps are skipped.
 
-Next to the game pack is a `TableTennis.apk` made on your PC. Take the app from [Releases](https://github.com/henroids/black-mesa-tennis/releases)
-instead: only that one can update itself.
+**What is in the folder `Table Tennis`:**
+
+| File | What it is |
+|---|---|
+| `TableTennis-<build>.apk` | The app, from [Releases](https://github.com/henroids/black-mesa-tennis/releases) |
+| `TableTennis-game.zip` | Your game pack |
+| your disc image | On the same drive it takes no extra space: Windows only gives the file a second name. On another drive it is a copy (7.8 GB) |
+| `Read me first.txt` | The next steps, in short |
+
+Something missing, for example without internet? Then the installer says *Almost ready*, what it is, and where to get it.
 
 ### The manual way
 
@@ -174,15 +183,20 @@ It says `FAILED`? See [When something goes wrong](#when-something-goes-wrong).
 
 ## 5. Copy the files to your device
 
-You need these files on it:
+**With the Windows installer:** copy the whole folder **`Table Tennis`** from your Downloads. It has everything, except for the driver that some devices need.
 
-- [ ] `TableTennis-<build>.apk`, the newest from [Releases](https://github.com/henroids/black-mesa-tennis/releases). You can also download it on the device itself.
+**With the manual way:** put these into a folder first.
+
+- [ ] `TableTennis-<build>.apk`, the newest from [Releases](https://github.com/henroids/black-mesa-tennis/releases). Not the `TableTennis.apk` your PC made: only the published app can update itself
 - [ ] `TableTennis-game.zip`, from your Downloads folder
 - [ ] your disc image, the `.iso`
-- [ ] the driver's `.zip`, if [your device needs one](#the-driver)
+
+**For both:**
+
+- [ ] the driver's `.zip`, only if [your device needs one](#the-driver)
 
 **With a cable:** connect the device, pull down its notifications, tap the one about USB and choose **File transfer**. In Windows it
-shows up in Explorer. Copy the files into its `Download` folder. **With a memory card:** it has to be formatted as **exFAT**, because
+shows up in Explorer. Copy the folder into its `Download` folder. **With a memory card:** it has to be formatted as **exFAT**, because
 FAT32 can't hold a file as big as the disc image.
 
 ## 6. Set up the app
@@ -195,7 +209,7 @@ FAT32 can't hold a file as big as the disc image.
 4. **Only if your device needs a driver:** **Settings › GPU driver › Import driver**, and pick the `.zip`. It says *imported and selected*.
 5. The button now says **Play**.
 
-Now you can delete the `.iso` and `TableTennis-game.zip` from the device's `Download` folder. Keep both on the PC.
+Now you can delete the folder you copied from the device: the app has its own copy. Keep everything on the PC.
 
 ## 7. The first game
 
@@ -253,6 +267,7 @@ have. The first one there is 117.
 | `CMake 3.25+ is required` | It isn't Ubuntu 24.04. Install that version |
 | `Stage 1 hasn't been run` | Do stage 1 first, up to `Stage 1 complete` |
 | `Killed`, or the window closes in step 9/9 | Not enough memory. Go on more slowly: put `JOBS=2` and a space in front of the line that starts with `bash` |
+| *Almost ready*, in the installer | The build worked, but a file is missing in the folder. It says which one and where to get it |
 | *The build stopped*, in the installer | It names the step, and the last lines say why. Press **Try again**; finished steps are skipped |
 | *The installer could not start*, in the text window | [Report it](../README.md#reporting-problems) with a picture of that window, or take [the manual way](#the-manual-way) |
 | `wsl` or `bash` does nothing in PowerShell | Type the line into the **Ubuntu** window |

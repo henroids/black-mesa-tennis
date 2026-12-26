@@ -48,7 +48,7 @@ To the [PC port](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC) it i
 - An app with a start screen: disc image, settings, your own graphics drivers, logs.
 - Updates from inside the app. The game stays separate, in a pack that only your PC makes.
 - Clearer stereo sound for a device's speakers, and screenshots with a button.
-- A Windows installer that builds the game pack.
+- A Windows installer that builds the game pack and puts everything for the device into one folder.
 
 ## Status
 
@@ -154,8 +154,8 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 **[The step-by-step guide](docs/INSTALL.md)** has every click. In short:
 
 1. **On the PC, once:** open the Windows installer, **[Install-Table-Tennis.cmd](https://github.com/henroids/black-mesa-tennis/blob/main/Install-Table-Tennis.cmd)**, click its download button (*Download raw file*) and double-click the file. It
-   installs Ubuntu if you need it, asks for your disc image, and puts your game pack, `TableTennis-game.zip`, into Downloads. ([By hand, or on Ubuntu](docs/BUILDING.md).)
-2. **On the device:** install the app from [Releases](https://github.com/henroids/black-mesa-tennis/releases), then choose your disc image and the game pack in it.
+   installs Ubuntu if you need it, asks for your disc image, makes your game pack, and puts everything for your device into one folder, `Table Tennis` in Downloads. ([By hand, or on Ubuntu](docs/BUILDING.md).)
+2. **On the device:** copy that folder to it, install the app from it, and choose your disc image and the game pack in the app.
 3. **Snapdragon 8 Gen 2:** import a Turnip driver under **Settings → GPU driver**.
 4. **Play.**
 
@@ -260,7 +260,7 @@ wrote and when.
 | `stage1/` | One-time setup: toolchain, ISO check, game recompilation |
 | `third_party/mcla/` | The parts of the MCLA Android port that the build needs |
 | `stage2/` | Builds the app and the game pack: emulator fixes (`native/`), the Android app and launcher (`app/`) |
-| `Install-Table-Tennis.cmd` | The Windows installer, all in one file: your disc image in, the game pack out |
+| `Install-Table-Tennis.cmd` | The Windows installer, all in one file: your disc image in, a folder with everything for your device out |
 | `tools/use_version.sh` | Switch to an earlier build (`bash tools/use_version.sh 61`) |
 | `assets/` | Images for this README (original artwork, no game assets) |
 | `docs/INSTALL.md` | Step-by-step guide, from an empty PC to the first match |

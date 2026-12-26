@@ -86,7 +86,8 @@ stage2/
 tools/use_version.sh    switch to an earlier build by number
 Install-Table-Tennis.cmd   Windows installer, one file: a few batch lines, the window (C#, compiled by
                         PowerShell's Add-Type, so C# 5 only) and fonts + logo as base64. Installs
-                        WSL's Ubuntu, picks the ISO, root apt install, clone/pull of main, stage 1 + 2
+                        WSL's Ubuntu, picks the ISO, root apt install, clone/pull of main, stage 1 + 2,
+                        then Downloads\Table Tennis: published app (checked by digest), pack, ISO (hard link), read-me
 assets/                 README images (original artwork only, never game assets)
 docs/BUILDING.md        user-facing build guide + troubleshooting
 .github/ISSUE_TEMPLATE/ problem-report template (asks for logs, forbids game files)

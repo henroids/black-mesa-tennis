@@ -1,6 +1,7 @@
 @echo off
 rem Installer for Black Mesa Tennis (github.com/henroids/black-mesa-tennis, GPL-3.0): double-click it.
-rem It makes the game pack from your own disc image. No game files are in here or downloaded.
+rem It makes the game pack from your own disc image and puts all files for your device into one
+rem folder. No game files are in here or downloaded.
 rem Everything is in this one file: these lines, the window (C#), and its fonts and picture (base64).
 setlocal
 title Table Tennis installer
@@ -26,6 +27,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -37,7 +39,8 @@ public class TableTennisInstaller : Form {
   const string Distro = "Ubuntu-24.04";
   const string Repo = "https://github.com/henroids/black-mesa-tennis";
   const string Packages = "git curl unzip zip python3 cmake ninja-build clang lld openjdk-17-jdk-headless pkg-config patch rsync";
-  const string PackName = "TableTennis-game.zip";
+  const string PackName = "TableTennis-game.zip", FolderName = "Table Tennis";
+  public static string LatestRelease = "https://api.github.com/repos/henroids/black-mesa-tennis/releases/latest";
   const int W = 1000, H = 600;
 
   static readonly Color Strip = Rgb(0x5A59A6), OnStrip = Rgb(0xF4F2FF), Bg = Rgb(0x060805), Cell = Rgb(0x0B0F09),
@@ -49,6 +52,7 @@ public class TableTennisInstaller : Form {
   public static string Home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
   public static string StateDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "black-mesa-tennis");
   static string Downloads { get { return Path.Combine(Home, "Downloads"); } }
+  static string Folder { get { return Path.Combine(Downloads, FolderName); } }  // what goes onto the device
 
   readonly PrivateFontCollection fonts = new PrivateFontCollection();
   FontFamily pixel, led, text, bold;
@@ -58,7 +62,7 @@ public class TableTennisInstaller : Form {
 
   // ---------------------------------------------------------------- state
   bool ubuntu, busy, building, stopArmed, quitArmed, stopping;
-  string iso, failed, note = "", step = "", part = "";
+  string iso, failed, missing = "", note = "", step = "", part = "";
   int stepNumber;
   double progress;
   bool finished;
@@ -181,14 +185,14 @@ public class TableTennisInstaller : Form {
 
   string Title() {
     if (building) return "Building your game pack";
-    if (finished) return "Your game pack is ready";
+    if (finished) return missing != "" ? "Almost ready" : "Ready for your device";
     if (failed != null) return "The build stopped";
     return "Rockstar Table Tennis";
   }
 
   string Subtitle() {
-    if (building) return "Step " + stepNumber + " of 4: " + step + (part == "" ? "" : " (" + part + ")");
-    if (finished) return "Copy " + PackName + " from Downloads to your device and choose it in the app.";
+    if (building) return "Step " + stepNumber + " of 5: " + step + (part == "" ? "" : " (" + part + ")");
+    if (finished) return missing != "" ? missing : "Copy the folder \"" + FolderName + "\" from Downloads to your device. \"Read me first\" in it says how to go on.";
     if (failed != null) return failed;
     if (busy) return "One moment...";
     if (!ubuntu) return "Ubuntu for Windows is needed once. Say Yes when Windows asks. It may want a restart. Then choose a user name and password in Ubuntu and open this again.";
@@ -364,11 +368,12 @@ public class TableTennisInstaller : Form {
   }
 
   void OpenFolder() {
+    string show = Directory.Exists(Folder) ? Folder : Path.Combine(Downloads, PackName);
     if (!HavePack()) { note = "There is no game pack in Downloads yet. Build it first."; return; }
-    Process.Start("explorer.exe", "/select,\"" + Path.Combine(Downloads, PackName) + "\"");
+    Process.Start("explorer.exe", "/select,\"" + show + "\"");
   }
 
-  static bool HavePack() { return File.Exists(Path.Combine(Downloads, PackName)); }
+  static bool HavePack() { return File.Exists(Path.Combine(Folder, PackName)) || File.Exists(Path.Combine(Downloads, PackName)); }
 
   static long FreeSpace() {
     try { return new DriveInfo(Path.GetPathRoot(StateDir)).AvailableFreeSpace / 1000000000L; } catch (Exception) { return -1; }
@@ -436,7 +441,7 @@ public class TableTennisInstaller : Form {
   void Build() {
     if (building) return;
     building = true; finished = false; failed = null; stopArmed = false; stopping = false;
-    progress = 0; stepNumber = 1; step = ""; part = "";
+    progress = 0; stepNumber = 1; step = ""; part = ""; missing = "";
     log.Clear();
     string disc = iso;
     DateTime started = DateTime.UtcNow.AddMinutes(-1);
@@ -455,25 +460,135 @@ public class TableTennisInstaller : Form {
       string problem = null;
       for (int i = 0; i < scripts.Length && problem == null && !stopping; i++) {
         int number = i + 1;
-        OnWindow(delegate { stepNumber = number; step = names[number - 1]; part = ""; Reached(new double[] {0, 0.03, 0.05, 0.85}[number - 1]); });
+        OnWindow(delegate { stepNumber = number; step = names[number - 1]; part = ""; Reached(new double[] {0, 0.03, 0.05, 0.78}[number - 1]); });
         try {
           if (Bash(scripts[i], i == 0, delegate(string s) { OnWindow(delegate { Heard(s); }); }) != 0)
             problem = "Step " + number + " didn't work: " + names[i] + ". The lines below say why. Finished steps are skipped next time.";
         } catch (Exception e) { problem = "Ubuntu couldn't be started: " + e.Message; }
       }
+      string left = "";
+      if (problem == null && !stopping) {
+        string built = Path.Combine(Downloads, PackName);
+        if (!File.Exists(built) || File.GetLastWriteTimeUtc(built) < started)
+          problem = "It is built, but couldn't be copied to Downloads. You find it in Ubuntu, in ~/tt-android: " + PackName + ".";
+        else {
+          OnWindow(delegate { stepNumber = 5; step = "putting everything into one folder"; part = ""; Reached(0.90); });
+          try { left = Gather(disc, started); } catch (Exception e) { problem = "The folder for your device couldn't be made: " + e.Message; }
+        }
+      }
       OnWindow(delegate {
         building = false; stopArmed = false; focus = 0; note = "";
         if (stopping) failed = "You stopped it. Build again whenever you like; finished steps are skipped.";
         else if (problem != null) failed = problem;
-        else {
-          progress = 1;
-          finished = HavePack() && File.GetLastWriteTimeUtc(Path.Combine(Downloads, PackName)) > started;
-          if (!finished) failed = "It is built, but couldn't be copied to Downloads. You find it in Ubuntu, in ~/tt-android: " + PackName + ".";
-        }
+        else { progress = 1; finished = true; missing = left; }
         stopping = false;
       });
     });
   }
+
+  void Tell(string s) { OnWindow(delegate { log.Add(s); }); }
+
+  // Puts the app, the game pack, the disc image and a read-me into one folder in Downloads.
+  // Returns what the person has to add by hand, or nothing.
+  string Gather(string disc, DateTime started) {
+    Directory.CreateDirectory(Folder);
+    string left = "";
+    string pack = Path.Combine(Folder, PackName);
+    File.Delete(pack);
+    File.Move(Path.Combine(Downloads, PackName), pack);
+    Tell("the game pack: " + PackName);
+    // The app made on this PC can't update itself, so the published one goes in instead of it.
+    string own = Path.Combine(Downloads, "TableTennis.apk");
+    if (File.Exists(own) && File.GetLastWriteTimeUtc(own) >= started) File.Delete(own);
+    try { Tell("the app: " + FetchApp()); }
+    catch (Exception e) {
+      Tell("!!! the app couldn't be downloaded: " + e.Message);
+      left = "The app couldn't be downloaded. Get it from " + Repo + "/releases and put it into the folder \"" + FolderName + "\" in Downloads.";
+    }
+    try { if (AddDisc(disc)) Tell("your disc image: " + Path.GetFileName(disc)); }
+    catch (Exception e) {
+      Tell("!!! the disc image couldn't be copied: " + e.Message);
+      left += (left == "" ? "Your" : " Also, your") + " disc image couldn't be copied. Put it into the folder \"" + FolderName + "\" in Downloads yourself.";
+    }
+    File.WriteAllText(Path.Combine(Folder, "Read me first.txt"), ReadMe(Path.GetFileName(disc)), Encoding.UTF8);
+    return left;
+  }
+
+  static string FetchApp() {
+    try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (NotSupportedException) { }  // TLS 1.2
+    using (WebClient web = new WebClient()) {
+      web.Headers["User-Agent"] = "table-tennis-installer";
+      Match m = Regex.Match(web.DownloadString(LatestRelease),
+          "\"digest\"\\s*:\\s*\"sha256:([0-9a-f]{64})\"[^{}]*?\"browser_download_url\"\\s*:\\s*\"([^\"]+/(TableTennis-\\d+\\.apk))\"");
+      if (!m.Success) throw new IOException("no app in the newest release");
+      string name = m.Groups[3].Value;
+      web.Headers["User-Agent"] = "table-tennis-installer";
+      byte[] app = web.DownloadData(m.Groups[2].Value);
+      using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+        if (BitConverter.ToString(sha.ComputeHash(app)).Replace("-", "").ToLowerInvariant() != m.Groups[1].Value)
+          throw new IOException("the download is damaged");
+      foreach (string old in Directory.GetFiles(Folder, "TableTennis-*.apk")) File.Delete(old);
+      File.WriteAllBytes(Path.Combine(Folder, name), app);
+      return name;
+    }
+  }
+
+  // A second name for the same file where Windows can do that (no extra space, no waiting), else a copy.
+  bool AddDisc(string disc) {
+    string target = Path.Combine(Folder, Path.GetFileName(disc));
+    if (string.Equals(Path.GetFullPath(disc), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) return true;
+    long size = new FileInfo(disc).Length;
+    if (File.Exists(target)) {
+      if (new FileInfo(target).Length == size) return true;
+      throw new IOException("another file with that name is in the folder");
+    }
+    try { if (CreateHardLink(target, disc, IntPtr.Zero)) return true; } catch (Exception) { }
+    if (new DriveInfo(Path.GetPathRoot(Folder)).AvailableFreeSpace < size + 500000000L) throw new IOException("not enough free space");
+    string unfinished = target + ".part";
+    byte[] block = new byte[1 << 20];
+    long done = 0;
+    int last = -1;
+    using (FileStream from = File.OpenRead(disc))
+    using (FileStream to = File.Create(unfinished)) {
+      int n;
+      while (!stopping && (n = from.Read(block, 0, block.Length)) > 0) {
+        to.Write(block, 0, n);
+        done += n;
+        int percent = (int)(done * 100 / Math.Max(1, size));
+        if (percent == last) continue;
+        last = percent;
+        OnWindow(delegate { part = "disc image " + percent + "%"; Reached(0.92 + 0.0008 * percent); });
+      }
+    }
+    if (stopping) { File.Delete(unfinished); return false; }
+    File.Move(unfinished, target);
+    return true;
+  }
+
+  static string ReadMe(string disc) {
+    return ("Table Tennis: what to do with this folder\n"
+        + "=========================================\n\n"
+        + "1. Connect your device to the PC with a cable. On the device, tap the message about USB and\n"
+        + "   choose File transfer. Copy this whole folder into its Download folder.\n"
+        + "   With a memory card: it has to be formatted as exFAT.\n"
+        + "2. On the device, open the folder with the file manager and tap TableTennis-<number>.apk.\n"
+        + "   Allow it to install apps, go back, and tap Install.\n"
+        + "3. Open the app (Rockstar Table Tennis). Press Choose disc and pick\n"
+        + "   " + disc + "\n"
+        + "4. Press Choose pack and pick " + PackName + ".\n"
+        + "5. Only for devices with a Snapdragon 8 Gen 2, such as the AYN Thor: they need a driver that\n"
+        + "   isn't in this folder, Turnip Gen8 V39. Download it here and don't unpack it:\n"
+        + "   https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases\n"
+        + "   In the app: Settings, GPU driver, Import driver.\n"
+        + "   Other devices, such as the Retroid Pocket Duo: start without one.\n"
+        + "6. Press Play.\n\n"
+        + "When everything works, you can delete this folder from the device. The app has its own copy.\n\n"
+        + "Never share the game pack or the disc image: they contain your copy of the game.\n\n"
+        + "Help: " + Repo + "/blob/main/docs/INSTALL.md\n").Replace("\n", "\r\n");
+  }
+
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern bool CreateHardLink(string name, string existing, IntPtr security);
 
   void Reached(double p) { if (p > progress) progress = Math.Min(1, p); }
 
@@ -485,7 +600,7 @@ public class TableTennisInstaller : Form {
     if (m.Success) {
       double done = double.Parse(m.Groups[1].Value) / Math.Max(1, double.Parse(m.Groups[2].Value));
       part = m.Groups[1].Value + " of " + m.Groups[2].Value;
-      Reached(stepNumber == 3 ? 0.20 + 0.65 * done : 0.86 + 0.09 * done);
+      Reached(stepNumber == 3 ? 0.20 + 0.58 * done : 0.79 + 0.06 * done);
       return;
     }
     if (s.Trim() == "" || s.StartsWith("Send Claude:")) return;
@@ -493,7 +608,7 @@ public class TableTennisInstaller : Form {
     if (m.Success) {
       double at = double.Parse(m.Groups[1].Value);
       part = "";
-      Reached(stepNumber == 3 ? 0.05 + 0.15 * (at - 1) / 8 : at < 3 ? 0.86 : 0.93 + 0.02 * (at - 2));
+      Reached(stepNumber == 3 ? 0.05 + 0.15 * (at - 1) / 8 : at < 3 ? 0.79 : 0.84 + 0.02 * (at - 2));
       s = m.Groups[1].Value + "/" + m.Groups[2].Value + "  " + m.Groups[3].Value;
     }
     log.Add(s.Replace("\t", "  ").TrimEnd());
