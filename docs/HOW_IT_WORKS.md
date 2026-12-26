@@ -55,7 +55,7 @@ All in [`stage2/native/patch_sdk_vulkan_fixes.py`](../stage2/native/patch_sdk_vu
 | F18 | The same for depth pictures, with a small compute program | A little less load |
 | F19 | Prepared graphics programs are kept between starts | Qualcomm's driver forgets them, which made every start stutter |
 
-F20, F21 and F22 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v123)).
+F20, F21 and F22 were tried and taken out again ([development log](DEVLOG.md#phase-11-a-new-start-screen-updates-and-the-duo-v109v124)).
 
 ## Changes to the game's code
 
@@ -100,5 +100,4 @@ These leave work out, or keep data where the game doesn't expect it. They were c
 | `tt: frame spike 263 ms at 1:00` | One frame took 80 ms or more |
 | `tt: FPS drop 58 -> 44 at 2:10` | The frame rate fell suddenly |
 | `tt: pipeline cache ready (3218 KB loaded)` | F19: the prepared graphics programs were found |
-| `tt-slow: ... took N ms` | One step of 15 ms or more: a graphics program, a texture, an upload or a whole draw |
 | `Caught call to NULL` | Comes all the time: the game calls an empty address, and the engine carries on. No effect was noticed |

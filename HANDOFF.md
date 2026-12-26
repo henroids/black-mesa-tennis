@@ -6,10 +6,10 @@ A briefing for the next chat (or developer), so that Henry, the owner, doesn't h
 
 | | |
 |---|---|
-| **Project** | **Finished** (Henry, 2026-12-26). v123 is the last planned build. No open work; what follows is for the day he takes it up again |
-| **Newest release** | **v123**, 2026-12-26, from `main` |
+| **Project** | **Finished** (Henry, 2026-12-26). v124 is the last planned build. No open work; what follows is for the day he takes it up again |
+| **Newest release** | **v124**, 2026-12-26, from `main` |
 | **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 55 to 59 in matches (v120, v122) |
-| **Never tested** | v123 on any device (v120 with better logs). Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
+| **Never tested** | v123 and v124 on any device (v120 with better logs and less leftover code). Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
 | **To look at in the next Duo log** | `load.txt`: the graphics thread's load, and whether its priority is -8. Up to v122 the log couldn't show whether the higher priority of v120 is really in force |
 | **Old branches** | `updates` is part of `main`. Henry deletes `updates`, `copilot`, `menu` and `speed` himself, as the assistant's connection may not. `renderer` stays, parked |
 
@@ -71,7 +71,7 @@ stage1/                 one-time setup script + overlay for the PC project
 stage2/
   tt_android_stage2.sh  build script (copies native files, runs patches, packages APK)
   native/
-    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19, diagnostics D1–D5 (header lists them)
+    patch_sdk_vulkan_fixes.py  SDK changes: fixes F1–F19, diagnostics D1–D4 (header lists them)
     patch_game_msaa.py         patches generated sub_82150500 (RAGE tiled-rendering setup)
     main.cpp                   VdSwap hook: FPS counter, frame-time histogram, MSAA override
     tabletennis_app.h          app setup, FPS counter (`TtDrawFpsCounter`, owner-approved), UI repaint cap
@@ -204,6 +204,7 @@ turns off F10–F12 and F15–F18), `TT_UI_FONT` (loading screen font). There's 
 | **v121** (branch `updates`) | **F22, a test that is off by default**: Fisticuffs' `refresh-when-needed.patch`, adapted: vertices and indices stay in the GPU buffer from frame to frame until the game changes them; never textures. Switch: Back button in the game › "Test: less copying", takes effect at once and is remembered (pref `test_f22`). It waits until 300 frames after physical memory was last taken, freed or reprotected ("On, waiting"), and compares 32 pages a frame with what was uploaded; one missed write ends it for the session ("Stopped itself", `tt-watch: a write to ... was missed`). The switch is a pair of atomics in `android_gpu_driver.cpp`, so no new game pack. `tt-watch: less copying on/off: shapes kept in N of M frames, X uploads per frame` every 600 frames and at each switch. Also new: `load.txt` (every 30 s and at each switch: app and graphics-thread load, temperature, real refresh rate, the switch), written without the Performance log. Checked off the device: `shared_memory.cpp` run against a simulated game (writes, GPU writes, switching, a missed write). | **No gain, taken out with v123.** Duo, one match: 55.0 FPS off (97 s), 52.9 on (140 s), app load the same, 405 → 374 uploads a frame, no missed write |
 | **v122** | `LogExporter` leaves `hotcode.txt` out of exports as well (sent logs never had it); About row with credits; workflow step limit of 15 minutes. `updates` merged into `main` | — |
 | **v123** | F22 removed (patch script and driver file as in v120). `load.txt`: picks the busiest thread named `GPU Commands`, notes its priority, and raises it again if needed | — |
+| **v124** | D5 (`tt-slow` timers) removed: temporary since v104, forgotten. Three of the six ran for every draw | — |
 
 ### Ruled out (no measurable effect)
 Occlusion queries (the game makes none), frames in flight (beyond 3 hurts pacing), guest
@@ -278,7 +279,7 @@ Only if he takes the project up again, in this order:
    seam, Xenos backend kept as a fallback. Several weeks of test builds, since nothing can be run
    without the owner's devices. A high-level renderer like the Naruto recomps' (hooking the
    game's D3D calls) would be multi-month.
-5. When a new game pack is needed anyway: name the profiler's thread (`pthread_setname_np` in `tt_profiler.cpp`).
+5. When a new game pack is needed anyway: name the profiler's thread (`pthread_setname_np` in `tt_profiler.cpp`), and drop the `PERF TICK` log line in `tabletennis_app.h` (from the PC port; `GAME FPS` says the same).
 6. Re-check the visual-risk table whenever a new venue, character or mode looks wrong:
    Hidden passes → Drawn.
 

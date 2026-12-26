@@ -52,7 +52,7 @@ To the [PC port](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC) it i
 
 ## Status
 
-**Finished (December 26, 2026), playable, and at a steady 60 FPS on the AYN Thor.** Build 123 is the last one planned. [Problem reports](#reporting-problems) are still welcome.
+**Finished (December 26, 2026), playable, and at a steady 60 FPS on the AYN Thor.** Build 124 is the last one planned. [Problem reports](#reporting-problems) are still welcome.
 
 The numbers are from matches at 720p with *Hidden passes* skipped. The game is
 limited to 60 FPS.
@@ -102,6 +102,7 @@ Newest first. Up to 108 these were test builds, made on the owner's PC. The [dev
 
 | Build | What changed | What came of it |
 |---|---|---|
+| 124 | A forgotten timer from an old test is gone | The game itself is unchanged |
 | 123 | The less copying switch is gone; the graphics thread's load in the log is right | The game itself is as in 120 |
 | 122 | Exported logs leave out `hotcode.txt`; credits under Settings › App › About | The game itself is unchanged |
 | 121 | A test switch: less copying. Load, temperature and refresh rate in the log | Duo: 55 FPS without, 53 with it. Taken out with 123 |

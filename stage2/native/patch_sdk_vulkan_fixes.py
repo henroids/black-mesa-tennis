@@ -49,9 +49,6 @@ DIAGNOSTICS (counters read by tt_profiler.cpp via dlsym; cheap atomic adds)
   D3  tt_tex_stats    [0] texture loads asked [1] skipped (unchanged) [2] GPU-written
                       [3] bytes hashed
   D4  tt_present_stats [0] new game images [1] screen paints (F14)
-  D5  "tt-slow: <step> took N ms" log lines for pipeline creation, shader translation,
-      controller rumble, texture requests, memory uploads and whole draws of 15 ms or more
-      (Retroid Pocket Duo first-serve stutter). A whole draw includes the other steps.
 """
 import re
 import sys
@@ -1335,62 +1332,6 @@ edit("src/graphics/vulkan/render_target_cache.cpp", (
     "  }\n"
     "  // Copying.\n  bool copied = false;\n"))
 done.append("F17 colour resolves as one direct image copy")
-
-
-# ---- D5 (v104, temporary): what stalls a frame? Logs any single pipeline creation, shader
-#      translation or controller rumble call that takes 15 ms or longer, with its duration,
-#      to line up with "tt: frame spike" (Retroid Pocket Duo: stutter on the first serve).
-TT_SLOW = (
-    "// tt-android D5: logs a slow step.\n"
-    "struct TtSlowStep {\n"
-    "  const char* what;\n"
-    "  std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();\n"
-    "  explicit TtSlowStep(const char* w) : what(w) {}\n"
-    "  ~TtSlowStep() {\n"
-    "    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(\n"
-    "                             std::chrono::steady_clock::now() - start)\n"
-    "                             .count();\n"
-    "    if (ms >= 15) TT_SLOW_LOG(\"tt-slow: {} took {} ms\", what, ms);\n"
-    "  }\n"
-    "};\n")
-TT_SLOW_INCLUDES = ("#include <chrono>",)
-edit("src/graphics/vulkan/pipeline_cache.cpp", (
-    "  VkPipeline pipeline;\n"
-    "  VkResult create_result = dfn.vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1,\n",
-    "  VkPipeline pipeline;\n"
-    "  TtSlowStep tt_slow_step(\"pipeline creation\");  // tt-android D5\n"
-    "  VkResult create_result = dfn.vkCreateGraphicsPipelines(device, VK_NULL_HANDLE, 1,\n"), (
-    "  // Perform translation.\n"
-    "  // If this fails the shader will be marked as invalid and ignored later.\n",
-    "  TtSlowStep tt_slow_step(\"shader translation\");  // tt-android D5\n"
-    "  // Perform translation.\n"
-    "  // If this fails the shader will be marked as invalid and ignored later.\n"),
-    prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES)
-edit("src/input/sdl/sdl_input_driver.cpp", (
-    "  return SDL_RumbleGamepad(controller->sdl, vibration->left_motor_speed,\n",
-    "  TtSlowStep tt_slow_step(\"controller rumble\");  // tt-android D5\n"
-    "  return SDL_RumbleGamepad(controller->sdl, vibration->left_motor_speed,\n"),
-    prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES)
-edit("src/graphics/vulkan/texture_cache.cpp", (
-    "void VulkanTextureCache::RequestTextures(uint32_t used_texture_mask) {\n",
-    "void VulkanTextureCache::RequestTextures(uint32_t used_texture_mask) {\n"
-    "  TtSlowStep tt_slow_step(\"texture requests for one draw\");  // tt-android D5 (v107)\n"),
-    prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES)
-edit("src/graphics/shared_memory.cpp", (
-    "bool SharedMemory::RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count) {\n",
-    "bool SharedMemory::RequestRanges(const std::pair<uint32_t, uint32_t>* ranges, size_t count) {\n"
-    "  TtSlowStep tt_slow_step(\"memory upload for one draw\");  // tt-android D5 (v107)\n"),
-    prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES + ("#include <rex/logging/macros.h>",))
-edit(CP, (
-    "bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, uint32_t index_count,\n"
-    "                                       IndexBufferInfo* index_buffer_info,\n"
-    "                                       bool major_mode_explicit) {\n",
-    "bool VulkanCommandProcessor::IssueDraw(xenos::PrimitiveType prim_type, uint32_t index_count,\n"
-    "                                       IndexBufferInfo* index_buffer_info,\n"
-    "                                       bool major_mode_explicit) {\n"
-    "  TtSlowStep tt_slow_step(\"one draw\");  // tt-android D5 (v107)\n"),
-    prelude="#define TT_SLOW_LOG REXLOG_WARN\n" + TT_SLOW, includes=TT_SLOW_INCLUDES)
-done.append("D5 slow-step log (pipeline creation, shader translation, rumble, texture requests, memory uploads, whole draws)")
 
 
 # ---- F19 (v105): persistent Vulkan pipeline cache. The SDK creates every pipeline with no

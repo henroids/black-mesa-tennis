@@ -443,7 +443,7 @@ went from ~45 to ~35 FPS).
 
 ---
 
-## Phase 11: a new start screen, updates and the Duo (v109–v123)
+## Phase 11: a new start screen, updates and the Duo (v109–v124)
 
 All tests in this phase were on the Retroid Pocket Duo (system driver, 720p, anti-aliasing off). The Thor hasn't
 played a build after v108 yet.
@@ -503,7 +503,11 @@ version, and Henry called the project finished.
 
 **v123: F22 taken out again.** Also, the load log showed 0% for the graphics thread: helper threads can carry its name, and it
 most likely watched one of those. Now it takes the busiest one, and notes its priority, too.
-- *Result:* published, not played yet. **The last planned build:** Henry closed the project on December 26, 2026.
+- *Result:* published, not played yet.
+
+**v124: a last clean-up.** Henry asked whether all tests were out. One wasn't: the timer from v104 and v107 that logged slow steps (`tt-slow`). It
+was meant to be temporary and still ran several times for every draw. What stays on purpose are the counters and the profiler behind the Performance log.
+- *Result:* not measured; a small saving at best. **The last planned build:** Henry closed the project on December 26, 2026.
 
 ---
 
