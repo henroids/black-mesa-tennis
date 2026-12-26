@@ -1,15 +1,15 @@
 # Hand-off: Table Tennis Android port (black-mesa-tennis)
 
-A briefing for the next chat (or developer), so that Henry, the owner, doesn't have to explain anything twice. Last updated 2026-12-25.
+A briefing for the next chat (or developer), so that Henry, the owner, doesn't have to explain anything twice. Last updated 2026-12-26.
 
 ## State today
 
 | | |
 |---|---|
-| **Project** | **Finished** (Henry, 2026-12-25). No open work is planned; what follows is for the day he takes it up again |
+| **Project** | **Finished** (Henry, 2026-12-26). v123 is the last planned build. No open work; what follows is for the day he takes it up again |
 | **Newest release** | **v123**, 2026-12-26, from `main` |
 | **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 55 to 59 in matches (v120, v122) |
-| **Never tested** | Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
+| **Never tested** | v123 on any device (v120 with better logs). Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
 | **To look at in the next Duo log** | `load.txt`: the graphics thread's load, and whether its priority is -8. Up to v122 the log couldn't show whether the higher priority of v120 is really in force |
 | **Old branches** | `updates` is part of `main`. Henry deletes `updates`, `copilot`, `menu` and `speed` himself, as the assistant's connection may not. `renderer` stays, parked |
 

@@ -214,7 +214,8 @@ Calibrating the sticks on the device fixed it. A correction inside the app (buil
 
 ## Not tested
 
-- **Build 109 and later on the AYN Thor.**
+- **Build 109 and later on the AYN Thor,** and build 123 on any device. It is build 120 with better logs.
+- **Whether the higher priority of the graphics thread is in force on the Duo** (since build 120). The logs couldn't show it before build 123.
 - **Most of the game.** The picture was checked in a few venues, with a few players, and in exhibition matches. Tournaments weren't looked at.
 - **1440p:** how fast it is, on any device.
 - **The screen at 120 Hz** against 60 Hz.

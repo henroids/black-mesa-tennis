@@ -503,6 +503,7 @@ version, and Henry called the project finished.
 
 **v123: F22 taken out again.** Also, the load log showed 0% for the graphics thread: helper threads can carry its name, and it
 most likely watched one of those. Now it takes the busiest one, and notes its priority, too.
+- *Result:* published, not played yet. **The last planned build:** Henry closed the project on December 26, 2026.
 
 ---
 
@@ -528,6 +529,20 @@ most likely watched one of those. Now it takes the busiest one, and notes its pr
 | Cropped render-pass area, forced tiling | v84, v96 | No gain; forced tiling much worse |
 | Turnip shader-compiler switches (`nouboopt`, `nopreamble`) | v99 | No change |
 | EU vs US disc | no build | No difference |
+| Keeping uploaded memory over frames, textures included (F21) | v115, v117 | Never measured here; withdrawn after picture and sound errors in Fisticuffs |
+| Keeping only shapes over frames (F22) | v121 | Duo: 55.0 FPS off, 52.9 on |
+| A stick correction in the app (F20) | v113 | Not needed: the device's own calibration fixed it |
+
+## What we learned
+
+1. **Drawing the scene only once was the first big step** (20 to 29 FPS), and copying finished pictures directly the last one (52 to 60, with F16 and F17). The game's own drawing was never the problem;
+   imitating the console's graphics chip was.
+2. **Check the measuring tools first.** A wrong clock hid for about twenty builds that the graphics chip was the limit.
+3. **Measuring has a price.** The profiler took 47% of a core on the Duo and made every earlier number there too low.
+4. **Compare inside one match.** On the Duo, matches with the same settings differ by up to 4 FPS, more than most changes bring.
+5. **Every device is its own case.** Turnip is best on the Thor, and crashes or is slow on the Duo.
+6. **What helps one game may not help another.** Keeping shapes came from Fisticuffs, on the same SDK. Here it cost speed.
+7. **Look at the device before the code.** The serve that couldn't be aimed was a stick that needed calibrating.
 
 ## Where it stands
 

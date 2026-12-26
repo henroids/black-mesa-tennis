@@ -52,7 +52,9 @@ To the [PC port](https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC) it i
 
 ## Status
 
-**Playable, and at a steady 60 FPS on the AYN Thor.** The numbers are from matches at 720p with *Hidden passes* skipped. The game is
+**Finished (December 26, 2026), playable, and at a steady 60 FPS on the AYN Thor.** Build 123 is the last one planned. [Problem reports](#reporting-problems) are still welcome.
+
+The numbers are from matches at 720p with *Hidden passes* skipped. The game is
 limited to 60 FPS.
 
 ### Tested devices

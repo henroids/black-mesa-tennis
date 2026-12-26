@@ -60,6 +60,8 @@ Several of these were tried while a wrong clock hid that the graphics chip was t
 
 ## What is left
 
+The project is finished. These are the ideas nobody has tried, for whoever goes on:
+
 1. **Check only the textures in use again,** as Fisticuffs does. First the profile has to name the functions of the graphics library.
 2. **Put the graphics thread on the fastest core.** On the Duo it is there in only about half of the samples.
 3. **A renderer of its own** instead of the imitation. Another port on the same SDK reached 60 FPS that way ([research](RESEARCH.md)). It is weeks of work, begun and parked on the branch
