@@ -531,7 +531,7 @@ public class TableTennisInstaller : Form {
     // Prints how far the compiler is: its own output goes to a file.
     string watch = "touch /tmp/tt-installer.start; ( while sleep 4; do f=$(find ~/tt-android -maxdepth 2 -name '0*-build.log' -newer /tmp/tt-installer.start 2>/dev/null | xargs -r ls -t | head -1); "
         + "[ -n \"$f\" ] && tail -c 4000 \"$f\" | grep -aoE '^\\[[0-9]+/[0-9]+\\]' | tail -1 | sed 's/^/##AT /'; done ) & watcher=$!; trap 'kill $watcher 2>/dev/null' EXIT\n";
-    string[] names = {"installing the build tools", "getting the latest version", "checking your disc and translating the game", "making the game pack"};
+    string[] names = {"installing the build tools", "getting the latest version", "checking your disc and translating the game", "building the game pack"};
     string[] scripts = {
       "need=; for p in " + Packages + "; do dpkg -s $p >/dev/null 2>&1 || need=\"$need $p\"; done\n"
         + "if [ -z \"$need\" ]; then echo 'build tools ready'; else echo \"installing:$need\"; apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $need; fi",
@@ -543,7 +543,7 @@ public class TableTennisInstaller : Form {
       string problem = null;
       for (int i = 0; i < scripts.Length && problem == null && !stopping; i++) {
         int number = i + 1;
-        OnWindow(delegate { stepNumber = number; step = names[number - 1]; part = ""; Reached(new double[] {0, 0.03, 0.05, 0.78}[number - 1]); });
+        OnWindow(delegate { stepNumber = number; step = names[number - 1]; part = ""; Reached(new double[] {0, 0.03, 0.05, 0.20}[number - 1]); });
         try {
           if (Bash(scripts[i], i == 0, delegate(string s) { OnWindow(delegate { Heard(s); }); }) != 0)
             problem = "Step " + number + " didn't work: " + names[i] + ". The lines below say why. Finished steps are skipped next time.";
@@ -737,7 +737,7 @@ public class TableTennisInstaller : Form {
     if (m.Success) {
       double done = double.Parse(m.Groups[1].Value) / Math.Max(1, double.Parse(m.Groups[2].Value));
       part = m.Groups[1].Value + " of " + m.Groups[2].Value;
-      Reached(stepNumber == 3 ? 0.20 + 0.58 * done : 0.79 + 0.06 * done);
+      Reached(0.22 + 0.63 * done);
       return;
     }
     if (s.Trim() == "" || s.StartsWith("Send Claude:")) return;
@@ -745,7 +745,7 @@ public class TableTennisInstaller : Form {
     if (m.Success) {
       double at = double.Parse(m.Groups[1].Value);
       part = "";
-      Reached(stepNumber == 3 ? 0.05 + 0.15 * (at - 1) / 8 : at < 3 ? 0.79 : 0.84 + 0.02 * (at - 2));
+      Reached(stepNumber == 3 ? 0.05 + 0.15 * (at - 1) / 8 : at < 3 ? 0.21 : 0.84 + 0.02 * (at - 2));
       s = m.Groups[1].Value + "/" + m.Groups[2].Value + "  " + m.Groups[3].Value;
     }
     log.Add(s.Replace("\t", "  ").TrimEnd());

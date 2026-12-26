@@ -17,7 +17,10 @@ KIT2="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_ONLY=""; [ "${1:-}" = --app-only ] && APP_ONLY=1
 WIFI=""; [ "${1:-}" = --wifi ] && WIFI=1
 LOGS="$WORK/logs2"
-JOBS="${JOBS:-4}"
+# One job less than the PC has cores, and at most 4 with less than 12 GB of memory.
+CORES=$(nproc); MEM_GB=$(free -g | awk '/Mem:/{print $2}')
+[ "$MEM_GB" -ge 12 ] || CORES=$(( CORES > 5 ? 5 : CORES ))
+JOBS="${JOBS:-$(( CORES > 2 ? CORES - 1 : 1 ))}"
 NDK_VER=30.0.16248370
 export ANDROID_HOME="$WORK/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"
@@ -56,7 +59,7 @@ fi
 echo "  Stage 1 output found"
 
 # ---------------------------------------------------------------- 2
-step "2/5 Updating the native code (driver loader, fixes, profiler) and rebuilding"
+step "2/5 Building the native code (the first time is the long one: 30-90 min)"
 cp "$KIT2/native/android_gpu_driver.cpp" "$P/src/android_gpu_driver.cpp"
 cp "$KIT2/native/main.cpp" "$P/src/main.cpp"                   # sleep-based frame limiter on Android
 cp "$KIT2/native/tabletennis_app.h" "$P/src/tabletennis_app.h" # no second limiter on the UI thread
@@ -101,16 +104,21 @@ rsync -rc "$STAGED/src/" "$REXSDK_DIR/src/" && rsync -rc "$STAGED/include/" "$RE
 # app refuses a pack with another one (rex/graphics is left out, the game's code never sees it).
 # source: what the pack is made from; if it differs, a newer pack could be built. Raise the
 # first number for a change that breaks old packs without touching a header.
+# The stage 1 script counts with its sum from v124, because its later changes didn't alter the
+# pack. Put its current sum here after a change that does.
+STAGE1_SUM="544ee4d1dd4865996b07d5a19ee5bb7ae734f533f09291c86cc13489e5f51617  stage1/tt_android_stage1.sh"
+sums() { find "$1" -type f ! -name patch_sdk_vulkan_fixes.py ! -name android_gpu_driver.cpp -print0 \
+  | LC_ALL=C sort -z | xargs -0 sha256sum; }
 ids() { LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16; }
 PACK_ABI=$({ echo "1 $(basename "$ANDROID_NDK_HOME")"
   cd "$STAGED" && find include -path include/rex/graphics -prune -o -type f -print0 | ids; } | sha256sum | cut -c1-16)
 PACK_SOURCE=$({ echo "$PACK_ABI"
-  cd "$KIT2/.." && find stage1/tt_android_stage1.sh stage1/overlay stage2/native -type f \
-    ! -name patch_sdk_vulkan_fixes.py ! -name android_gpu_driver.cpp -print0 | ids; } | sha256sum | cut -c1-16)
+  cd "$KIT2/.." && { sums stage1/overlay; echo "$STAGE1_SUM"; sums stage2/native; } | sha256sum | cut -c1-16; } | sha256sum | cut -c1-16)
 ( cd "$P" && cmake --preset android-arm64-release -DTT_APP_ONLY="${APP_ONLY:-0}" ) > "$LOGS/02-configure.log" 2>&1 \
   || fail "CMake configure failed (logs2/02-configure.log)"
 ( cd "$P" && cmake --build --preset android-arm64-release --parallel "$JOBS" ${APP_ONLY:+--target tt_app} ) > "$LOGS/02-build.log" 2>&1 \
-  || { grep -nE "error:|undefined|FAILED:" "$LOGS/02-build.log" | head -200 > "$LOGS/02-build-errors.txt"; fail "native build failed (logs2/02-build-errors.txt)"; }
+  || { grep -nE "error:|undefined|FAILED:" "$LOGS/02-build.log" | head -200 > "$LOGS/02-build-errors.txt"
+       grep -E "error:|undefined" "$LOGS/02-build-errors.txt" | head -4 | cut -c1-200; fail "native build failed (logs2/02-build-errors.txt)"; }
 echo "  native libraries up to date"
 
 # ---------------------------------------------------------------- 3

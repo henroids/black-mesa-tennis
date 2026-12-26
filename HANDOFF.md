@@ -43,8 +43,9 @@ and `henroids/sunflower-seeds-native` (GPL-3.0). Logs arrive in the private `hen
 ## 3. Build and delivery workflow
 
 - The owner builds on **Windows 11 → WSL2 Ubuntu 24.04**, with Android NDK r30 and SDL3.
-- **Stage 1** (once, 1–2 h): `stage1/tt_android_stage1.sh "<path to ISO>"` installs the
-  SDK/NDK, fetches ReXGlue and the PC port, recompiles the game and builds native libraries.
+- **Stage 1** (once): `stage1/tt_android_stage1.sh "<path to ISO>"` installs the
+  SDK/NDK, fetches ReXGlue and the PC port and recompiles the game. It builds nothing since Dec 26, 2026: its own build failed
+  ("3 lines") on every PC where stage 2 had run before, because it put older files next to game code that calls newer ones.
   It writes into `~/tt-android/`.
 - **Stage 2** (every update):
   `cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh`

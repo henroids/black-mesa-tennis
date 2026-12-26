@@ -178,17 +178,16 @@ Something missing, for example without internet? Then the installer says *Almost
 
    | Step | What happens |
    |---|---|
-   | `1/9` to `3/9` | Checks the PC, installs the build tools and Google's Android tools (about 3 GB), and accepts [their licences](https://developer.android.com/studio/terms) for you |
-   | `4/9` to `6/9` | Downloads and prepares the projects this port is built from |
-   | `7/9 Validating your ISO` | Has to say `ISO OK, files extracted, menu patched` |
-   | `8/9 Recompiling the game code` | Translates the game |
-   | `9/9 Building the Android native libraries` | The long one: 30 to 90 minutes |
-   | `Stage 1 complete` | Done. The line `Send Claude: ...` after it only names the log file; ignore it |
+   | `1/8` to `3/8` | Checks the PC, installs the build tools and Google's Android tools (about 3 GB), and accepts [their licences](https://developer.android.com/studio/terms) for you |
+   | `4/8` to `6/8` | Downloads and prepares the projects this port is built from |
+   | `7/8 Validating your ISO` | Has to say `ISO OK, files extracted, menu patched` |
+   | `8/8 Recompiling the game code` | Translates the game |
+   | `Stage 1 complete` | Done |
 3. **Stage 2:**
    ```bash
    cd ~/black-mesa-tennis && git pull && bash stage2/tt_android_stage2.sh
    ```
-   It is done when it says `Stage 2 complete`. **`TableTennis-game.zip` is then in your Windows Downloads folder.** Without Windows
+   The first time, its step `2/5` is the long one: 30 to 90 minutes. It is done when it says `Stage 2 complete`. **`TableTennis-game.zip` is then in your Windows Downloads folder.** Without Windows
    it is in `~/tt-android/`.
 
 It says `FAILED`? See [When something goes wrong](#when-something-goes-wrong).
@@ -273,12 +272,13 @@ have. The first one there is 117.
 |---|---|
 | `ISO not found` | The path is wrong. Compare it with the table in [step 4](#the-manual-way), and keep the quotation marks |
 | `ISO check/extract failed` | Not the USA or Europe retail disc of the Xbox 360 game, or a damaged image. Make a new one of your disc |
-| `Need at least 40 GB free` | Only on Ubuntu without Windows: the script asks for more than it needs. Free some space and start again |
+| `Need at least 20 GB free` | Free some space and start again |
 | **Free space** is amber, in the installer | Less than 20 GB free on drive C:. The build may stop halfway |
 | `apt install failed` | No internet in Ubuntu, usually. Run `wsl --shutdown` in PowerShell and open Ubuntu again. A VPN can be the reason, too |
 | `CMake 3.25+ is required` | It isn't Ubuntu 24.04. Install that version |
+| `Build had errors (3 lines)` in step 3, in the installer | A mistake in the project until December 26, 2026, on PCs that had built the game before. Press **Try again**: it gets the corrected version by itself |
 | `Stage 1 hasn't been run` | Do stage 1 first, up to `Stage 1 complete` |
-| `Killed`, or the window closes in step 9/9 | Not enough memory. Go on more slowly: put `JOBS=2` and a space in front of the line that starts with `bash` |
+| `Killed`, or the window closes during the long step | Not enough memory. Go on more slowly: put `JOBS=2` and a space in front of the line that starts with `bash` |
 | *Almost ready*, in the installer | The build worked, but a file is missing in the folder. It says which one and where to get it |
 | *The build stopped*, in the installer | It names the step, and the last lines say why. Press **Try again**; finished steps are skipped |
 | *The installer could not start*, in the text window | [Report it](../README.md#reporting-problems) with a picture of that window, or take [the manual way](#the-manual-way) |

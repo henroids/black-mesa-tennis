@@ -15,7 +15,6 @@ set -uo pipefail
 ISO="${1:-}"
 APP_ONLY=""; [ "$ISO" = --app-only ] && APP_ONLY=1
 WORK="${TT_WORK:-$HOME/tt-android}"
-JOBS="${JOBS:-$(( $(nproc) > 2 ? $(nproc) - 1 : 1 ))}"
 LOGS="$WORK/logs"
 
 PC_REPO=https://github.com/davidptrssvea/Table-Tennis-Rockstar-PC
@@ -62,19 +61,16 @@ package_logs() {
 run_logged() { local log="$LOGS/$1"; shift; echo "  -> $* (log: logs/$(basename "$log"))"; "$@" > "$log" 2>&1; }
 
 # ---------------------------------------------------------------- checks
-step "1/9 Checking environment"
+step "1/8 Checking environment"
 [ "$(uname -m)" = x86_64 ] || fail "This must run on x86_64 Linux (WSL2 Ubuntu)."
 grep -qi microsoft /proc/version || echo "  (note: not WSL - fine if this is native Ubuntu)"
 [ -n "$ISO" ] || fail "Usage: bash $0 /mnt/c/path/to/TableTennis.iso"
 [ -n "$APP_ONLY" ] || [ -f "$ISO" ] || fail "ISO not found: $ISO"
 free_gb=$(df -BG --output=avail "$WORK" | tail -1 | tr -dc 0-9)
-echo "  free disk in $WORK: ${free_gb} GB"; [ -n "$APP_ONLY" ] || [ "$free_gb" -ge 40 ] || fail "Need at least 40 GB free (80 recommended)."
-mem_gb=$(free -g | awk '/Mem:/{print $2}')
-echo "  WSL memory: ${mem_gb} GB, parallel jobs: $JOBS"
-[ "$mem_gb" -ge 12 ] || { JOBS=$(( JOBS > 4 ? 4 : JOBS )); echo "  low memory -> jobs limited to $JOBS"; }
+echo "  free disk in $WORK: ${free_gb} GB"; [ -n "$APP_ONLY" ] || [ "$free_gb" -ge 20 ] || fail "Need at least 20 GB free."
 
 # ---------------------------------------------------------------- packages
-step "2/9 Installing Ubuntu packages (asks for your password once)"
+step "2/8 Installing Ubuntu packages (asks for your password once)"
 PKGS="git curl unzip zip python3 cmake ninja-build clang lld openjdk-17-jdk-headless pkg-config patch rsync"
 missing=""; for p in $PKGS; do dpkg -s "$p" >/dev/null 2>&1 || missing="$missing $p"; done
 if [ -n "$missing" ]; then
@@ -88,7 +84,7 @@ import sys; a,b=map(int,sys.argv[1].split('.')); sys.exit(0 if (a,b)>=(3,25) els
 EOF
 
 # ---------------------------------------------------------------- android sdk/ndk
-step "3/9 Android command-line tools, SDK and NDK $NDK_VER (~3 GB download)"
+step "3/8 Android command-line tools, SDK and NDK $NDK_VER (~3 GB download)"
 if [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
   mkdir -p "$ANDROID_HOME/cmdline-tools"
   curl -fL --retry 3 -o "$WORK/cmdline-tools.zip" "$CMDLINE_URL" || fail "Could not download Android cmdline-tools"
@@ -106,7 +102,7 @@ fi
 echo "  NDK ok: $ANDROID_NDK_HOME"
 
 # ---------------------------------------------------------------- sources
-step "4/9 Fetching sources (pinned versions)"
+step "4/8 Fetching sources (pinned versions)"
 fetch() { # dir url commit
   if [ ! -d "$WORK/$1/.git" ]; then git clone -q "$2" "$WORK/$1" || return 1; fi
   git -C "$WORK/$1" fetch -q origin "$3" 2>/dev/null
@@ -137,7 +133,7 @@ echo "  host codegen ok: rexglue 0.10.0"
 fi
 
 # ---------------------------------------------------------------- patch sdk
-step "5/9 Applying the Android patches to the SDK"
+step "5/8 Applying the Android patches to the SDK"
 if [ ! -f "$REXSDK_DIR/.tt-android-patched" ]; then
   cp "$REXSDK_DIR/src/ui/rex_app.cpp" "$WORK/rex_app.stock.cpp"
   ( cd "$REXSDK_DIR" && git apply "$MCLA/patches/rexglue-v0.10.0-android-arm64.patch" ) \
@@ -155,7 +151,7 @@ fi
 echo "  SDK patched"
 
 # ---------------------------------------------------------------- project
-step "6/9 Assembling the Android project"
+step "6/8 Assembling the Android project"
 P="$WORK/project"
 mkdir -p "$P"
 rsync -a --exclude generated "$WORK/pc/project/" "$P/" 2>/dev/null || cp -r "$WORK/pc/project/." "$P/"
@@ -171,7 +167,7 @@ echo "  project ready at $P"
 if [ -n "$APP_ONLY" ]; then echo; echo "Ready to build the app without the game."; exit 0; fi
 
 # ---------------------------------------------------------------- game files
-step "7/9 Validating your ISO and extracting default.xex + flash.rpf"
+step "7/8 Validating your ISO and extracting default.xex + flash.rpf"
 mkdir -p "$WORK/private_work" "$WORK/dist"
 ( cd "$P/tools" && python3 - "$ISO" "$WORK" ) > "$LOGS/07-iso.log" 2>&1 <<'EOF' || fail "ISO check/extract failed (logs/07-iso.log)"
 import sys
@@ -187,7 +183,7 @@ EOF
 cat "$LOGS/07-iso.log" | tail -3
 
 # ---------------------------------------------------------------- codegen
-step "8/9 Recompiling the game code (codegen + 17 native edits)"
+step "8/8 Recompiling the game code (codegen + 17 native edits)"
 # manifest's game_root/file_path are ../private_work relative to project/
 if [ ! -f "$P/generated/default/sources.cmake" ] || [ ! -f "$P/generated/.tt-native-patched" ]; then
   rm -rf "$P/generated/default"
@@ -199,18 +195,7 @@ if [ ! -f "$P/generated/default/sources.cmake" ] || [ ! -f "$P/generated/.tt-nat
 fi
 echo "  generated $(ls "$P/generated/default" | wc -l) files"
 
-# ---------------------------------------------------------------- build
-step "9/9 Building the Android native libraries (this is the long one: 30-90 min)"
-( cd "$P" && cmake --preset android-arm64-release ) > "$LOGS/09-configure.log" 2>&1 \
-  || fail "CMake configure failed (logs/09-configure.log)"
-( cd "$P" && cmake --build --preset android-arm64-release --parallel "$JOBS" -- -k 0 ) > "$LOGS/09-build.log" 2>&1
-build_rc=$?
-grep -nE "error:|undefined reference|FAILED:" "$LOGS/09-build.log" | head -300 > "$LOGS/09-build-errors.txt"
+# The libraries are built by stage 2. A build here would mix the files of step 6 with game code
+# that an earlier stage 2 has changed, and fail.
 package_logs
-if [ $build_rc -ne 0 ]; then
-  echo "Build had errors ($(grep -c 'error:' "$LOGS/09-build.log") lines). That's expected on the first try."
-  echo "Send Claude: $WORK/tt-stage1-logs.zip"
-  exit 1
-fi
-echo; echo "Stage 1 complete: native libraries built:"; ls -la "$WORK/out/android-arm64-release/"*.so
-echo "Send Claude: $WORK/tt-stage1-logs.zip"
+echo; echo "Stage 1 complete. Now run stage 2."

@@ -33,10 +33,9 @@ bash ~/black-mesa-tennis/stage1/tt_android_stage1.sh "/mnt/c/Games/TableTennis.i
 What it does, in order: installs build tools (asks for your password once), downloads the
 Android SDK/NDK and the pinned open-source projects, **checks your ISO** (USA/Europe retail,
 Title ID `545407DF`; it stops early if the ISO isn't supported), extracts the files the
-recompiler needs from it, recompiles the game code and builds the native libraries.
-It takes 1–2 hours. Re-running it is safe; finished steps are skipped.
+recompiler needs from it and recompiles the game code. Re-running it is safe; finished steps are skipped.
 
-It needs about 20 GB free (on Ubuntu without Windows the script insists on 40). Everything it creates lives in `~/tt-android/`. Your ISO is only read. `JOBS=2` in front of the command makes it use less memory.
+It needs about 20 GB free. Everything it creates lives in `~/tt-android/`. Your ISO is only read.
 
 ## 4. Stage 2 (each update)
 
@@ -49,7 +48,7 @@ It applies this project's emulator changes to a fresh copy of the ReXGlue SDK so
 game pack, and copies `TableTennis.apk` and `TableTennis-game.zip` to your Windows **Downloads**
 folder. After the first time you only need it when the app asks for a new game pack: the app
 updates itself. The first stage 2 run downloads
-a clean copy of the SDK sources once.
+a clean copy of the SDK sources once and takes 30–90 minutes. `JOBS=2` in front of `bash` makes it use less memory.
 
 ## 5. Install
 
