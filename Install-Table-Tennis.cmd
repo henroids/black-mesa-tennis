@@ -588,6 +588,11 @@ public class TableTennisInstaller : Form {
       Tell("!!! the app couldn't be downloaded: " + e.Message);
       left = "The app couldn't be downloaded. Get it from " + Repo + "/releases and put it into the folder \"" + FolderName + "\" in Downloads.";
     }
+    try { FetchDriver(); Tell("the driver, only for some devices: " + DriverName); }
+    catch (Exception e) {
+      Tell("!!! the driver couldn't be downloaded: " + e.Message);
+      left += (left == "" ? "" : " Also: ") + "The driver, needed only by devices like the AYN Thor, couldn't be downloaded. \"Read me first\" in the folder says where to get it.";
+    }
     string name = Path.GetFileName(disc);
     bool inside = InFolder(disc);
     if (mode == LeaveOut) Tell("your disc image: left out");
@@ -604,8 +609,34 @@ public class TableTennisInstaller : Form {
     return left;
   }
 
-  static string FetchApp() {
+  // The driver the game was tested with on the Snapdragon 8 Gen 2, from its maker's page. Only exactly this file is taken.
+  const string DriverName = "Turnip_Gen8_V39.zip", DriverPage = "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/tag/v39",
+      DriverSum = "572e415c11b636ea2a4c4968c60a9b24e459302549c8ea38e814dbd07e40654d";
+  public static string DriverLink = "https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/download/v39/" + DriverName;
+
+  static void FetchDriver() {
+    string target = Path.Combine(Folder, DriverName);
+    if (File.Exists(target) && Sum(File.ReadAllBytes(target)) == DriverSum) return;
+    NewerTls();
+    using (WebClient web = new WebClient()) {
+      web.Headers["User-Agent"] = "table-tennis-installer";
+      byte[] driver = web.DownloadData(DriverLink);
+      if (Sum(driver) != DriverSum) throw new IOException("it isn't the expected file");
+      File.WriteAllBytes(target, driver);
+    }
+  }
+
+  static void NewerTls() {
     try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch (NotSupportedException) { }  // TLS 1.2
+  }
+
+  static string Sum(byte[] data) {
+    using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+      return BitConverter.ToString(sha.ComputeHash(data)).Replace("-", "").ToLowerInvariant();
+  }
+
+  static string FetchApp() {
+    NewerTls();
     using (WebClient web = new WebClient()) {
       web.Headers["User-Agent"] = "table-tennis-installer";
       Match m = Regex.Match(web.DownloadString(LatestRelease),
@@ -614,9 +645,7 @@ public class TableTennisInstaller : Form {
       string name = m.Groups[3].Value;
       web.Headers["User-Agent"] = "table-tennis-installer";
       byte[] app = web.DownloadData(m.Groups[2].Value);
-      using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
-        if (BitConverter.ToString(sha.ComputeHash(app)).Replace("-", "").ToLowerInvariant() != m.Groups[1].Value)
-          throw new IOException("the download is damaged");
+      if (Sum(app) != m.Groups[1].Value) throw new IOException("the download is damaged");
       foreach (string old in Directory.GetFiles(Folder, "TableTennis-*.apk")) File.Delete(old);
       File.WriteAllBytes(Path.Combine(Folder, name), app);
       return name;
@@ -712,11 +741,11 @@ public class TableTennisInstaller : Form {
         + "3. Open the app (Rockstar Table Tennis). Press Choose disc and pick\n"
         + "   " + disc + "\n"
         + "4. Press Choose pack and pick " + PackName + ".\n"
-        + "5. Only for devices with a Snapdragon 8 Gen 2, such as the AYN Thor: they need a driver that\n"
-        + "   isn't in this folder, Turnip Gen8 V39. Download it here and don't unpack it:\n"
-        + "   https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases\n"
-        + "   In the app: Settings, GPU driver, Import driver.\n"
-        + "   Other devices, such as the Retroid Pocket Duo: start without one.\n"
+        + "5. Only for devices with a Snapdragon 8 Gen 2, such as the AYN Thor: in the app, open Settings,\n"
+        + "   GPU driver, Import driver, and pick " + DriverName + ". Don't unpack it.\n"
+        + "   Other devices, such as the Retroid Pocket Duo: skip this step, the driver can crash there.\n"
+        + "   The driver is made by others. If it is missing here, get it from\n"
+        + "   " + DriverPage + "\n"
         + "6. Press Play.\n\n"
         + "When everything works, you can delete this folder from the device. The app has its own copy.\n\n"
         + "Better copy this folder than move it: then everything is still on the PC.\n\n"

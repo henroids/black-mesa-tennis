@@ -72,7 +72,7 @@ It has been played on three devices: see [the test results](TESTS.md).
 
 | Device | Driver used in the tests |
 |---|---|
-| AYN Thor, Sony Xperia 1 V, others with Adreno 740 | **Turnip Gen8 V39**, from [StevenMXZ/Adreno-Tools-Drivers](https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases). Don't unpack the `.zip` |
+| AYN Thor, Sony Xperia 1 V, others with Adreno 740 | **Turnip Gen8 V39**, the file [Turnip_Gen8_V39.zip](https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/tag/v39). The Windows installer gets it for you. Don't unpack it |
 | Retroid Pocket Duo (Adreno 722) | **None: the system's own.** The Turnip drivers tried there crashed or were much slower |
 
 Another chip: start with the system's own driver.
@@ -126,9 +126,9 @@ While it builds, the bar and the lines below it show how far it is:
 |---|---|
 | 1 of 5 | Installs the build tools in Ubuntu |
 | 2 of 5 | Downloads this project |
-| 3 of 5 | Checks your disc and translates the game. The long one, with a count such as *414 of 1180* near its end |
-| 4 of 5 | Makes the game pack |
-| 5 of 5 | Puts the folder for your device together, and downloads the app for it |
+| 3 of 5 | Checks your disc and translates the game. A few downloads come first |
+| 4 of 5 | Builds the game pack. The long one, with a count such as *414 of 1180* |
+| 5 of 5 | Puts the folder for your device together, and downloads the app and the driver for it |
 
 You can stop with **Stop** and go on another day: finished steps are skipped.
 
@@ -139,6 +139,7 @@ You can stop with **Stop** and go on another day: finished steps are skipped.
 | `TableTennis-<build>.apk` | The app, from [Releases](https://github.com/henroids/black-mesa-tennis/releases) |
 | `TableTennis-game.zip` | Your game pack |
 | your disc image | If you wanted it there, see below |
+| `Turnip_Gen8_V39.zip` | The driver, [only for some devices](#the-driver), from [its maker's page](https://github.com/StevenMXZ/Adreno-Tools-Drivers/releases/tag/v39) |
 | `Read me first.txt` | The next steps, in short |
 
 #### Your disc image in the folder
@@ -194,15 +195,13 @@ It says `FAILED`? See [When something goes wrong](#when-something-goes-wrong).
 
 ## 5. Copy the files to your device
 
-**With the Windows installer:** copy the whole folder **`Table Tennis`** from your Downloads. It has everything, except for the driver that some devices need, and your disc image if you left it out.
+**With the Windows installer:** copy the whole folder **`Table Tennis`** from your Downloads. It has everything, except for your disc image if you left it out.
 
 **With the manual way:** put these into a folder first.
 
 - [ ] `TableTennis-<build>.apk`, the newest from [Releases](https://github.com/henroids/black-mesa-tennis/releases). Not the `TableTennis.apk` your PC made: only the published app can update itself
 - [ ] `TableTennis-game.zip`, from your Downloads folder
 - [ ] your disc image, the `.iso`
-
-**For both:**
 
 - [ ] the driver's `.zip`, only if [your device needs one](#the-driver)
 
