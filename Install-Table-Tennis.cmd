@@ -19,7 +19,7 @@ try {
   foreach ($m in [regex]::Matches($blocks, '(?m)^# file (\w+)\s+([A-Za-z0-9+/=\s]+?)\s*^# end')) {
     $files.Add($m.Groups[1].Value, [Convert]::FromBase64String($m.Groups[2].Value))
   }
-  Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
+  Add-Type -IgnoreWarnings -ReferencedAssemblies System.Windows.Forms, System.Drawing -TypeDefinition @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -69,6 +69,10 @@ public class TableTennisInstaller : Form {
   readonly List<string> log = new List<string>();
   Process running;
   int focus;
+  // The question about the disc image, asked before a build.
+  const int AddIt = 0, MoveIt = 1, LeaveOut = 2;
+  bool asking, instant, noRoom, noRoomToMove, onlyCopy;
+  int choice = AddIt;
   static readonly Rectangle ButtonArea = new Rectangle(630, 143, 328, 58);
 
   public TableTennisInstaller(Dictionary<string, byte[]> files) {
@@ -177,10 +181,38 @@ public class TableTennisInstaller : Form {
     for (int i = from; i < log.Count; i++)
       Words(g, log[i], led, 18, log[i].StartsWith("!!!") ? Amber : Dim, new RectangleF(40, top + (i - from) * 20, 920, 22));
 
-    Words(g, note != "" ? note : building ? "Leave this window open and the PC awake." : "Your disc is only read, never changed.",
+    Words(g, note != "" ? note : building ? "Leave this window open and the PC awake." : "The game is only read from your disc image, never changed.",
         text, 13, note != "" ? Ink : Dim, new RectangleF(22, 562, 600, 34));
     string keys = "Arrows: move  \u00B7  Enter: select  \u00B7  Esc: quit";
     using (Font f = Face(text, 13)) Words(g, keys, text, 13, Dim, new RectangleF(978 - g.MeasureString(keys, f, 1000, Tight).Width, 562, 400, 20));
+    if (asking) DrawQuestion(g);
+  }
+
+  static Rectangle ChoiceBox(int i) { return new Rectangle(168, 216 + i * 88, 664, 80); }
+
+  void DrawQuestion(Graphics g) {
+    using (Brush b = new SolidBrush(Color.FromArgb(190, Bg))) g.FillRectangle(b, 0, 0, W, H);
+    Box(g, 150, 96, 700, 424);
+    Fill(g, Strip, 150, 96, 700, 50);
+    Label(g, "YOUR DISC IMAGE", 16, OnStrip, 170, 121, 0);
+    Words(g, "What should happen with " + Path.GetFileName(iso) + SizeOf(iso) + "?", text, 16, Ink, new RectangleF(170, 160, 660, 44));
+    string size = SizeOf(iso).Replace(" \u00B7 ", "");
+    string[] names = {"Add it to the folder", "Move it into the folder", "Leave it out"};
+    string[] about = {
+      noRoom ? "Not enough room: a copy needs " + size + ", and this drive has " + FreeSpace() + " GB free."
+        : "Your original stays where it is. " + (instant ? "Takes no extra space." : "Makes a copy, which needs " + size + "."),
+      noRoomToMove ? "Not enough room on this drive: it needs " + size + "."
+        : "The file itself goes there. If you delete the folder later, your disc image is gone from this PC.",
+      "You copy your disc image to your device yourself."};
+    for (int i = 0; i < 3; i++) {
+      Rectangle c = ChoiceBox(i);
+      bool off = Blocked(i);
+      Fill(g, Tint, c.X, c.Y, c.Width, c.Height);
+      Words(g, names[i], bold, 18, off ? Dim : i == MoveIt ? Amber : Mint, new RectangleF(c.X + 18, c.Y + 9, 620, 26));
+      Words(g, about[i], text, 14, Dim, new RectangleF(c.X + 18, c.Y + 36, 628, 40));
+      if (i == choice) Frame(g, c);
+    }
+    Words(g, "Arrows: move  \u00B7  Enter: select  \u00B7  Esc: back", text, 13, Dim, new RectangleF(170, 488, 640, 20));
   }
 
   string Title() {
@@ -192,7 +224,9 @@ public class TableTennisInstaller : Form {
 
   string Subtitle() {
     if (building) return "Step " + stepNumber + " of 5: " + step + (part == "" ? "" : " (" + part + ")");
-    if (finished) return missing != "" ? missing : "Copy the folder \"" + FolderName + "\" from Downloads to your device. \"Read me first\" in it says how to go on.";
+    if (finished) return missing != "" ? missing
+        : onlyCopy ? "Copy the folder \"" + FolderName + "\" from Downloads to your device. Copy it, don't move it: your disc image is in it, maybe the only one you have."
+        : "Copy the folder \"" + FolderName + "\" from Downloads to your device" + (choice == LeaveOut ? ", and your disc image, too" : "") + ". \"Read me first\" in it says how to go on.";
     if (failed != null) return failed;
     if (busy) return "One moment...";
     if (!ubuntu) return "Ubuntu for Windows is needed once. Say Yes when Windows asks. It may want a restart. Then choose a user name and password in Ubuntu and open this again.";
@@ -293,6 +327,15 @@ public class TableTennisInstaller : Form {
 
   // ---------------------------------------------------------------- input
   protected override bool ProcessCmdKey(ref Message m, Keys key) {
+    if (asking) {
+      if (key == Keys.Up) choice = Math.Max(0, choice - 1);
+      else if (key == Keys.Down) choice = Math.Min(2, choice + 1);
+      else if (key == Keys.Enter || key == Keys.Space) Choose(choice);
+      else if (key == Keys.Escape) asking = false;
+      else return base.ProcessCmdKey(ref m, key);
+      Invalidate();
+      return true;
+    }
     if (key == Keys.Up) focus = 0;
     else if (key == Keys.Down) { if (focus == 0) focus = 4; }
     else if (key == Keys.Left) focus = focus <= 1 ? focus : focus - 1;
@@ -306,6 +349,10 @@ public class TableTennisInstaller : Form {
 
   int Hit(Point p) {
     p = new Point((int)(p.X / scale), (int)(p.Y / scale));
+    if (asking) {
+      for (int i = 0; i < 3; i++) if (ChoiceBox(i).Contains(p)) return i;
+      return -1;
+    }
     using (Graphics g = CreateGraphics()) if (ButtonText() != "" && ButtonBox(g).Contains(p)) return 0;
     for (int i = 1; i <= 4; i++) if (CellBox(i).Contains(p)) return i;
     return -1;
@@ -315,8 +362,7 @@ public class TableTennisInstaller : Form {
     base.OnMouseClick(e);
     int i = Hit(e.Location);
     if (i < 0 || e.Button != MouseButtons.Left) return;
-    focus = i;
-    Press(i);
+    if (asking) Choose(i); else { focus = i; Press(i); }
     Invalidate();
   }
 
@@ -329,7 +375,7 @@ public class TableTennisInstaller : Form {
       if (!ubuntu) InstallUbuntu();
       else if (iso == null) PickDisc();
       else if (finished) OpenFolder();
-      else Build();
+      else Ask();
       return;
     }
     stopArmed = false;
@@ -360,11 +406,46 @@ public class TableTennisInstaller : Form {
   }
 
   void UseDisc(string path) {
-    iso = path;
+    Remember(path);
     finished = false;
     failed = null;
     focus = 0;
+  }
+
+  void Remember(string path) {
+    iso = path;
     try { Directory.CreateDirectory(StateDir); File.WriteAllText(Path.Combine(StateDir, "iso-path.txt"), iso); } catch (Exception) { }
+  }
+
+  static bool InFolder(string path) {
+    return string.Equals(Path.GetDirectoryName(Path.GetFullPath(path)), Path.GetFullPath(Folder), StringComparison.OrdinalIgnoreCase);
+  }
+
+  // Before the long wait: what to do with the disc image at the end.
+  void Ask() {
+    if (!File.Exists(iso)) { note = "Your disc image isn't there any more. Choose it again."; iso = null; return; }
+    if (InFolder(iso)) { choice = AddIt; Build(); return; }
+    long size = new FileInfo(iso).Length;
+    instant = noRoom = noRoomToMove = false;
+    try {
+      string home = Path.GetPathRoot(Path.GetFullPath(Folder));
+      DriveInfo drive = new DriveInfo(home);
+      bool same = string.Equals(home, Path.GetPathRoot(Path.GetFullPath(iso)), StringComparison.OrdinalIgnoreCase);
+      instant = same && drive.DriveFormat == "NTFS";  // Windows can give a file there a second name
+      noRoom = !instant && drive.AvailableFreeSpace < size + 1000000000L;
+      noRoomToMove = !same && noRoom;
+    } catch (Exception) { }
+    if (Blocked(choice)) choice = LeaveOut;
+    asking = true;
+  }
+
+  bool Blocked(int i) { return i == AddIt && noRoom || i == MoveIt && noRoomToMove; }
+
+  void Choose(int i) {
+    choice = i;
+    if (Blocked(i)) return;
+    asking = false;
+    Build();
   }
 
   void OpenFolder() {
@@ -444,6 +525,8 @@ public class TableTennisInstaller : Form {
     progress = 0; stepNumber = 1; step = ""; part = ""; missing = "";
     log.Clear();
     string disc = iso;
+    int mode = choice;
+    onlyCopy = false;
     DateTime started = DateTime.UtcNow.AddMinutes(-1);
     // Prints how far the compiler is: its own output goes to a file.
     string watch = "touch /tmp/tt-installer.start; ( while sleep 4; do f=$(find ~/tt-android -maxdepth 2 -name '0*-build.log' -newer /tmp/tt-installer.start 2>/dev/null | xargs -r ls -t | head -1); "
@@ -473,7 +556,7 @@ public class TableTennisInstaller : Form {
           problem = "It is built, but couldn't be copied to Downloads. You find it in Ubuntu, in ~/tt-android: " + PackName + ".";
         else {
           OnWindow(delegate { stepNumber = 5; step = "putting everything into one folder"; part = ""; Reached(0.90); });
-          try { left = Gather(disc, started); } catch (Exception e) { problem = "The folder for your device couldn't be made: " + e.Message; }
+          try { left = Gather(disc, mode, started); } catch (Exception e) { problem = "The folder for your device couldn't be made: " + e.Message; }
         }
       }
       OnWindow(delegate {
@@ -490,7 +573,7 @@ public class TableTennisInstaller : Form {
 
   // Puts the app, the game pack, the disc image and a read-me into one folder in Downloads.
   // Returns what the person has to add by hand, or nothing.
-  string Gather(string disc, DateTime started) {
+  string Gather(string disc, int mode, DateTime started) {
     Directory.CreateDirectory(Folder);
     string left = "";
     string pack = Path.Combine(Folder, PackName);
@@ -505,12 +588,19 @@ public class TableTennisInstaller : Form {
       Tell("!!! the app couldn't be downloaded: " + e.Message);
       left = "The app couldn't be downloaded. Get it from " + Repo + "/releases and put it into the folder \"" + FolderName + "\" in Downloads.";
     }
-    try { if (AddDisc(disc)) Tell("your disc image: " + Path.GetFileName(disc)); }
-    catch (Exception e) {
-      Tell("!!! the disc image couldn't be copied: " + e.Message);
-      left += (left == "" ? "Your" : " Also, your") + " disc image couldn't be copied. Put it into the folder \"" + FolderName + "\" in Downloads yourself.";
-    }
-    File.WriteAllText(Path.Combine(Folder, "Read me first.txt"), ReadMe(Path.GetFileName(disc)), Encoding.UTF8);
+    string name = Path.GetFileName(disc);
+    bool inside = InFolder(disc);
+    if (mode == LeaveOut) Tell("your disc image: left out");
+    else
+      try {
+        if (!inside && AddDisc(disc, mode == MoveIt)) inside = mode == MoveIt;
+        if (!stopping) Tell("your disc image: " + name);
+        if (inside) OnWindow(delegate { onlyCopy = true; Remember(Path.Combine(Folder, name)); });
+      } catch (Exception e) {
+        Tell("!!! your disc image: " + e.Message);
+        left += (left == "" ? "" : " Also: ") + e.Message;
+      }
+    File.WriteAllText(Path.Combine(Folder, "Read me first.txt"), ReadMe(name, mode == LeaveOut), Encoding.UTF8);
     return left;
   }
 
@@ -533,44 +623,90 @@ public class TableTennisInstaller : Form {
     }
   }
 
-  // A second name for the same file where Windows can do that (no extra space, no waiting), else a copy.
-  bool AddDisc(string disc) {
-    string target = Path.Combine(Folder, Path.GetFileName(disc));
-    if (string.Equals(Path.GetFullPath(disc), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase)) return true;
+  // Adding: a second name for the same file where Windows can do that (no extra space, no waiting),
+  // else a copy. Moving to here from another drive: a copy, and the original goes only after the copy
+  // was read again and is the same. False: the person stopped it.
+  bool AddDisc(string disc, bool move) {
+    string target = Path.Combine(Folder, Path.GetFileName(disc)), yourself = " Put it into the folder \"" + FolderName + "\" in Downloads yourself.";
     long size = new FileInfo(disc).Length;
     if (File.Exists(target)) {
-      if (new FileInfo(target).Length == size) return true;
-      throw new IOException("another file with that name is in the folder");
+      if (new FileInfo(target).Length != size) throw new IOException("Another file named " + Path.GetFileName(disc) + " is already in the folder, so your disc image wasn't added.");
+      if (!move) return true;
+      byte[] a = Digest(disc, "comparing"), b = a == null ? null : Digest(target, "comparing");
+      if (b == null) return false;
+      if (!Same(a, b)) throw new IOException("Another file named " + Path.GetFileName(disc) + " is already in the folder, so your disc image wasn't moved.");
+      Remove(disc);
+      return true;
     }
-    try { if (CreateHardLink(target, disc, IntPtr.Zero)) return true; } catch (Exception) { }
-    if (new DriveInfo(Path.GetPathRoot(Folder)).AvailableFreeSpace < size + 500000000L) throw new IOException("not enough free space");
+    bool sameDrive = string.Equals(Path.GetPathRoot(Path.GetFullPath(disc)), Path.GetPathRoot(Path.GetFullPath(target)), StringComparison.OrdinalIgnoreCase);
+    if (move && sameDrive) { File.Move(disc, target); return true; }
+    if (!move) try { if (CreateHardLink(target, disc, IntPtr.Zero)) return true; } catch (Exception) { }
+    if (new DriveInfo(Path.GetPathRoot(Folder)).AvailableFreeSpace < size + 500000000L)
+      throw new IOException("There isn't enough free space for your disc image." + yourself);
     string unfinished = target + ".part";
-    byte[] block = new byte[1 << 20];
-    long done = 0;
-    int last = -1;
-    using (FileStream from = File.OpenRead(disc))
-    using (FileStream to = File.Create(unfinished)) {
-      int n;
-      while (!stopping && (n = from.Read(block, 0, block.Length)) > 0) {
-        to.Write(block, 0, n);
-        done += n;
-        int percent = (int)(done * 100 / Math.Max(1, size));
-        if (percent == last) continue;
-        last = percent;
-        OnWindow(delegate { part = "disc image " + percent + "%"; Reached(0.92 + 0.0008 * percent); });
+    byte[] before = null;
+    try {
+      using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+      using (FileStream from = File.OpenRead(disc))
+      using (FileStream to = File.Create(unfinished)) {
+        if (Walk(from, "disc image", delegate(byte[] block, int n) { to.Write(block, 0, n); if (move) sha.TransformBlock(block, 0, n, null, 0); })) {
+          to.Flush(true);
+          sha.TransformFinalBlock(new byte[0], 0, 0);
+          before = sha.Hash;
+        }
       }
-    }
-    if (stopping) { File.Delete(unfinished); return false; }
-    File.Move(unfinished, target);
+      if (before != null && move) {
+        byte[] after = Digest(unfinished, "checking the copy");
+        if (after == null) before = null;
+        else if (!Same(before, after)) throw new IOException("The copy of your disc image was damaged, so the original stays where it is." + yourself);
+      }
+      if (before != null) File.Move(unfinished, target);
+    } finally { if (File.Exists(unfinished)) File.Delete(unfinished); }
+    if (before == null) return false;
+    if (move) Remove(disc);
     return true;
   }
 
-  static string ReadMe(string disc) {
+  static void Remove(string disc) {
+    try { File.Delete(disc); }
+    catch (Exception) { throw new IOException("Your disc image is in the folder, but the original couldn't be deleted. It is still where it was."); }
+  }
+
+  static bool Same(byte[] a, byte[] b) { return Convert.ToBase64String(a) == Convert.ToBase64String(b); }
+
+  // The checksum of a file, or null if the person stopped it.
+  byte[] Digest(string path, string what) {
+    using (System.Security.Cryptography.SHA256 sha = System.Security.Cryptography.SHA256.Create())
+    using (FileStream from = File.OpenRead(path)) {
+      if (!Walk(from, what, delegate(byte[] block, int n) { sha.TransformBlock(block, 0, n, null, 0); })) return null;
+      sha.TransformFinalBlock(new byte[0], 0, 0);
+      return sha.Hash;
+    }
+  }
+
+  bool Walk(FileStream from, string what, Action<byte[], int> use) {
+    byte[] block = new byte[1 << 20];
+    long done = 0, size = Math.Max(1, from.Length);
+    int n, last = -1;
+    while ((n = from.Read(block, 0, block.Length)) > 0) {
+      if (stopping) return false;
+      use(block, n);
+      done += n;
+      int percent = (int)(done * 100 / size);
+      if (percent == last) continue;
+      last = percent;
+      OnWindow(delegate { part = what + " " + percent + "%"; Reached(0.92 + 0.0008 * percent); });
+    }
+    return true;
+  }
+
+  static string ReadMe(string disc, bool leftOut) {
     return ("Table Tennis: what to do with this folder\n"
         + "=========================================\n\n"
         + "1. Connect your device to the PC with a cable. On the device, tap the message about USB and\n"
         + "   choose File transfer. Copy this whole folder into its Download folder.\n"
         + "   With a memory card: it has to be formatted as exFAT.\n"
+        + (leftOut ? "   Your disc image isn't in this folder. Copy it, too:\n   " + disc + "\n" : "")
         + "2. On the device, open the folder with the file manager and tap TableTennis-<number>.apk.\n"
         + "   Allow it to install apps, go back, and tap Install.\n"
         + "3. Open the app (Rockstar Table Tennis). Press Choose disc and pick\n"
@@ -583,6 +719,7 @@ public class TableTennisInstaller : Form {
         + "   Other devices, such as the Retroid Pocket Duo: start without one.\n"
         + "6. Press Play.\n\n"
         + "When everything works, you can delete this folder from the device. The app has its own copy.\n\n"
+        + "Better copy this folder than move it: then everything is still on the PC.\n\n"
         + "Never share the game pack or the disc image: they contain your copy of the game.\n\n"
         + "Help: " + Repo + "/blob/main/docs/INSTALL.md\n").Replace("\n", "\r\n");
   }

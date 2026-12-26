@@ -513,6 +513,7 @@ was meant to be temporary and still ran several times for every draw. What stays
 step on its button, follows the compiler's count, and can be stopped and continued. The space it asks for went from 40 to 20 GB: Henry's build folder is only 6.7 GB.
 - *Tested:* the window ran on Linux against a pretend Ubuntu: installing it, a whole build, a failure, a stop.
 - *Added the same day, Henry's idea:* at the end everything for the device is in one folder. The driver isn't: no address of the tested Turnip build could be checked.
+- *And:* after **Build** it asks whether to add, move or leave out the disc image, Henry's idea, too. Tried with a copy that was damaged on purpose, and with another file of the same name: the original stayed.
 
 ---
 

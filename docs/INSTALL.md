@@ -117,7 +117,7 @@ There are two ways. **Take the Windows installer:** it also gets the app and put
    |---|---|
    | **Install Ubuntu** | Only if you don't have it. Press it and say **Yes**. Restart Windows if it asks. Ubuntu then wants a new **user name** (small letters, no spaces) and a **password**; nothing shows while you type the password, and that is normal. Then open the installer again |
    | **Choose disc** | Press it and pick your disc image. Its name appears under **Game disc**. To take another one later, press that box |
-   | **Build** | Press it, and leave the window open and the PC awake. The first time takes 1 to 2 hours or more |
+   | **Build** | Press it, answer [the question about your disc image](#your-disc-image-in-the-folder), and leave the window open and the PC awake. The first time takes 1 to 2 hours or more |
    | **Open folder** | Done: *Ready for your device*. **Everything is in the folder `Table Tennis` in your Downloads** |
 
 While it builds, the bar and the lines below it show how far it is:
@@ -138,8 +138,20 @@ You can stop with **Stop** and go on another day: finished steps are skipped.
 |---|---|
 | `TableTennis-<build>.apk` | The app, from [Releases](https://github.com/henroids/black-mesa-tennis/releases) |
 | `TableTennis-game.zip` | Your game pack |
-| your disc image | On the same drive it takes no extra space: Windows only gives the file a second name. On another drive it is a copy (7.8 GB) |
+| your disc image | If you wanted it there, see below |
 | `Read me first.txt` | The next steps, in short |
+
+#### Your disc image in the folder
+
+After you press **Build**, the installer asks what should happen with your disc image at the end:
+
+| Choice | What it does |
+|---|---|
+| **Add it to the folder** | The best choice for most. Your original stays where it is. On the same drive it takes no extra space, because Windows only gives the file a second name. From another drive it is a copy, 7.8 GB |
+| **Move it into the folder** | The file itself goes there. From another drive, the original is only deleted after the copy was checked. **The folder then has your only disc image: don't delete it** before you have put the image somewhere safe |
+| **Leave it out** | You copy your disc image to your device yourself |
+
+Copy the folder to your device rather than moving it. Then everything is still on the PC if the cable comes loose.
 
 Something missing, for example without internet? Then the installer says *Almost ready*, what it is, and where to get it.
 
@@ -183,7 +195,7 @@ It says `FAILED`? See [When something goes wrong](#when-something-goes-wrong).
 
 ## 5. Copy the files to your device
 
-**With the Windows installer:** copy the whole folder **`Table Tennis`** from your Downloads. It has everything, except for the driver that some devices need.
+**With the Windows installer:** copy the whole folder **`Table Tennis`** from your Downloads. It has everything, except for the driver that some devices need, and your disc image if you left it out.
 
 **With the manual way:** put these into a folder first.
 
@@ -209,7 +221,7 @@ FAT32 can't hold a file as big as the disc image.
 4. **Only if your device needs a driver:** **Settings › GPU driver › Import driver**, and pick the `.zip`. It says *imported and selected*.
 5. The button now says **Play**.
 
-Now you can delete the folder you copied from the device: the app has its own copy. Keep everything on the PC.
+Now you can delete the folder from the device: the app has its own copy. Keep your disc image on the PC.
 
 ## 7. The first game
 
