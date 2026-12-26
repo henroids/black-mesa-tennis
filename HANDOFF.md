@@ -11,7 +11,7 @@ A briefing for the next chat (or developer), so that Henry, the owner, doesn't h
 | **Works** | Thor 60 FPS (v102), Xperia 1 V about 60 (v89), Duo 55 to 59 in matches (v120, v122) |
 | **Never tested** | v123 and v124 on any device (v120 with better logs and less leftover code). Anything after v108 on the Thor: it needs the app and the game pack installed by hand once |
 | **To look at in the next Duo log** | `load.txt`: the graphics thread's load, and whether its priority is -8. Up to v122 the log couldn't show whether the higher priority of v120 is really in force |
-| **Old branches** | `updates` is part of `main`. Henry deletes `updates`, `copilot`, `menu` and `speed` himself, as the assistant's connection may not. `renderer` stays, parked |
+| **Branches** | Only `main` is needed. `renderer`, the renderer experiment, may be deleted: its results are in [PERFORMANCE.md](docs/PERFORMANCE.md#a-renderer-of-its-own-what-was-measured) and its last commit was `1262a42` |
 
 **Where things are written:** results in [docs/TESTS.md](docs/TESTS.md), changes and log lines in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md), costs and ideas in
 [docs/PERFORMANCE.md](docs/PERFORMANCE.md), other projects in [docs/RESEARCH.md](docs/RESEARCH.md), the story in [docs/DEVLOG.md](docs/DEVLOG.md). This file has the
@@ -63,7 +63,7 @@ and `henroids/sunflower-seeds-native` (GPL-3.0). Logs arrive in the private `hen
   (The assistant's environment can't push tags or delete branches, hence the script.)
 
 ### Branches
-`main` is the version Henry has accepted. `renderer` is a parked experiment with its own `RENDERER.md`. New builds to test go on a branch named `updates` (GitHub builds that name, too), which becomes `main` when he says so.
+`main` is the version Henry has accepted. New builds to test go on a branch named `updates` (GitHub builds that name, too), which becomes `main` when he says so.
 
 ### Repo layout
 ```
@@ -273,10 +273,9 @@ Only if he takes the project up again, in this order:
    Turnip on the Duo with `IR3_SHADER_DEBUG=noearlypreamble` would be a test of its own.
 3. **Duo: black screen** now and then as the main menu should come. The game stops presenting; needs a log where he waits about 15 seconds on the black screen.
    Then **flicker** after turning the device or switching apps, which he says doesn't matter in play.
-4. **Started on branch `renderer`** (see `RENDERER.md` there; separate test app, main untouched).
-   **An own PM4-level renderer** (the NFS Carbon route) is the proven way to large further gains
+4. **An own PM4-level renderer** (the NFS Carbon route) is the proven way to large further gains
    on this SDK: no game hooks, ~9–10k lines, replaces `rexgpu-xenos` through the `gpu_plugin`
-   seam, Xenos backend kept as a fallback. Several weeks of test builds, since nothing can be run
+   seam, Xenos backend kept as a fallback. Only [measurements](docs/PERFORMANCE.md#a-renderer-of-its-own-what-was-measured) and an empty plug-in were made. Several weeks of test builds, since nothing can be run
    without the owner's devices. A high-level renderer like the Naruto recomps' (hooking the
    game's D3D calls) would be multi-month.
 5. When a new game pack is needed anyway: name the profiler's thread (`pthread_setname_np` in `tt_profiler.cpp`), and drop the `PERF TICK` log line in `tabletennis_app.h` (from the PC port; `GAME FPS` says the same).
